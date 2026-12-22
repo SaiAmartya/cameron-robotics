@@ -1,79 +1,78 @@
-export const siteContent = {
-  navigation: [
-    { label: "Programs", href: "#programs" },
-    { label: "MechMania", href: "#mechmania" },
-    { label: "FTC", href: "#ftc" },
-  ],
-  heroSlides: [
-    {
-      src: "/images/cameron-team.webp",
-      position: "center center",
-    },
-    {
-      src: "/images/mechmania-focus.webp",
-      position: "center center",
-    },
-    {
-      src: "/images/workshop-build.webp",
-      position: "center center",
-    },
-    {
-      src: "/images/field-demo.webp",
-      position: "center center",
-    },
-  ],
-  programs: [
-    {
-      number: "01",
-      title: "Code",
-      summary:
-        "Start with Python fundamentals or push into algorithms, machine learning, web scraping, and competition problems.",
-      detail: "BEGINNER + ADVANCED",
-    },
-    {
-      number: "02",
-      title: "Build",
-      summary:
-        "Wire circuits, program Arduino boards, control motors and servos, and turn a sketch into a working machine.",
-      detail: "ELECTRONICS + CONTROL",
-    },
-    {
-      number: "03",
-      title: "Design",
-      summary:
-        "Model parts in CAD, fabricate, assemble, test, and learn why the best design is usually the next iteration.",
-      detail: "CAD + MECHANICAL",
-    },
-    {
-      number: "04",
-      title: "Compete",
-      summary:
-        "Bring the disciplines together through robotics competitions, computing contests, and hackathons.",
-      detail: "TEAMWORK + STRATEGY",
-    },
-  ],
-  proofPoints: [
-    { value: "2026", label: "MechMania champions" },
-    { value: "02", label: "learning tracks in 2025–26" },
-    { value: "01", label: "rookie FTC season" },
-  ],
-  challenges: [
-    {
-      title: "Sharpshooter",
-      summary: "Collect rings, retain them, and score into bins at different heights.",
-    },
-    {
-      title: "Tree Planting",
-      summary: "Collect model saplings and place as many as possible in a designated lane.",
-    },
-  ],
+export const site = {
+  title: "Cameron Robotics | FTC 37081, Cameron Heights",
+  description:
+    "The student-led robotics club at Cameron Heights Collegiate Institute in Kitchener, Ontario. FIRST Tech Challenge team 37081.",
 } as const;
 
-export const externalLinks = {
+export const navigation = [
+  { label: "Award", href: "#award" },
+  { label: "Club", href: "#club" },
+  { label: "Drive", href: "#match" },
+  { label: "Robot", href: "#robot" },
+  { label: "Films", href: "#films" },
+] as const;
+
+/** Name plates shown while the robot is apart. `at` is a place on the assembled robot in CAD metres. */
+export const plates = [
+  { name: "Flywheel", at: [0, -0.068, 0.29] },
+  { name: "Limelight 3A", at: [0, 0.062, 0.216] },
+  { name: "Turret", at: [0, -0.068, 0.2] },
+  { name: "Intake", at: [0, 0.135, 0.093] },
+  { name: "Battery", at: [0, -0.203, 0.093] },
+  { name: "Mecanum wheels", at: [0.122, 0.0525, 0.0536] },
+] as const;
+
+/** The four steps of the robot in the club scene. */
+export const disciplines = [
+  { title: "Design", summary: "Paper sketches, then CAD in Onshape and Fusion." },
+  { title: "Wire", summary: "Motors, servos and sensors. Beginners start on Arduino." },
+  { title: "Code", summary: "Python lessons for new members, Java on the robot." },
+  { title: "Build", summary: "3D printers and a three-axis CNC mill." },
+] as const;
+
+export const films: { id: string; title: string; note?: string }[] = [
+  {
+    id: "lights-camera-action",
+    title: "Lights, camera, action",
+    note: "SpaceX, Palantir and Lockheed Martin are placeholders, not our actual sponsors.",
+  },
+  { id: "colosseum", title: "Colosseum" },
+];
+
+/** From our sponsorship package; levels go by total value. */
+export const levels = [
+  {
+    id: "bronze",
+    name: "Bronze",
+    value: "Up to $499",
+    gets: "A small logo on the robot and our hoodies, two Instagram posts, and a logo and link on this site.",
+  },
+  {
+    id: "silver",
+    name: "Silver",
+    value: "$500 to $999",
+    gets: "A medium logo on the robot and our hoodies, three Instagram posts and a larger logo on this site.",
+  },
+  {
+    id: "gold",
+    name: "Gold",
+    value: "$1,000 and up",
+    gets: "Large logos on the front, sides and back of the robot, on our hoodies and at the top of this site, and five Instagram posts.",
+  },
+] as const;
+
+export const packageFile = "/cameron-robotics-sponsorship.pdf";
+
+export const contact = {
+  email: "cameronheightsrobotics@gmail.com",
+  instagram: "https://www.instagram.com/cameron_robotics/",
+} as const;
+
+export const links = {
   school: "https://chc.wrdsb.ca/",
   mechmania: "https://www.mechmania.ca/",
   first: "https://www.firstinspires.org/programs/ftc/",
-  firstPhotos: "https://www.firstinspires.org/about/press-room/first-photos",
+  team: "https://ftc-events.firstinspires.org/2026/team/37081",
 } as const;
 
 const vercelProductionUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL;

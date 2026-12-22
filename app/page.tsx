@@ -1,277 +1,245 @@
 import Image from "next/image";
-import HeroCarousel from "@/components/hero-carousel";
-import { externalLinks, siteContent } from "@/content/site";
+import Drive from "@/components/drive";
+import Films from "@/components/films";
+import Sponsor, { Address } from "@/components/sponsor";
+import Stage from "@/components/stage/stage";
+import { contact, disciplines, links, navigation, plates } from "@/content/site";
 
-function Arrow({ direction = "up" }: { direction?: "up" | "right" }) {
-  return <span aria-hidden="true">{direction === "up" ? "↗" : "→"}</span>;
-}
-
-function Wordmark() {
+function World({
+  id,
+  name,
+  len,
+  under,
+  children,
+}: {
+  id: string;
+  name: string;
+  /** how long this world lasts, in screens */
+  len: number;
+  /** it lies still while the page in front of it slides away */
+  under?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <a className="wordmark" href="#top" aria-label="Cameron Robotics home">
-      <span className="wordmark-mark" aria-hidden="true">
-        <Image src="/images/cameron-robotics-mark.png" alt="" width={52} height={52} />
-      </span>
-      <span>
-        Cameron
-        <br />
-        Robotics
-      </span>
-    </a>
+    <section
+      id={id}
+      className={`world world-${name}`}
+      data-world={name}
+      data-under={under || undefined}
+      style={{ "--len": len } as React.CSSProperties}
+    >
+      <div className="pin" data-state={name === "title" ? "open" : "shut"}>
+        {children}
+      </div>
+    </section>
   );
 }
 
 export default function Home() {
   return (
-    <main id="top">
-      <header className="site-header page-shell">
-        <Wordmark />
-        <nav aria-label="Primary navigation">
-          {siteContent.navigation.map((item) => (
+    <>
+      <header className="bar">
+        <a className="mark" href="#top" aria-label="Cameron Robotics, back to the top">
+          <Image src="/logo.svg" alt="" width={30} height={36} unoptimized />
+          <span>
+            Cameron
+            <br />
+            Robotics
+          </span>
+        </a>
+        <nav aria-label="Main">
+          {navigation.map((item) => (
             <a href={item.href} key={item.href}>
               {item.label}
             </a>
           ))}
         </nav>
-        <a className="header-link" href="#connect">
-          Join the build <Arrow direction="right" />
+        <a className="ask" href="#sponsor">
+          Sponsor us
+        </a>
+        <a className="plate" href={links.team} target="_blank" rel="noreferrer" aria-label="FTC team 37081 on the FIRST events site">
+          37081
         </a>
       </header>
 
-      <HeroCarousel />
+      <Stage />
 
-      <section className="proof-strip" aria-label="Club highlights">
-        <div className="page-shell proof-grid">
-          {siteContent.proofPoints.map((point) => (
-            <div className="proof-point" key={point.label}>
-              <strong>{point.value}</strong>
-              <span>{point.label}</span>
+      <main id="top">
+        <World id="start" name="title" len={0.7}>
+          <h1 className="sr">Cameron Robotics</h1>
+          <div className="copy">
+            <p>The robotics club at Cameron Heights Collegiate in Kitchener, and home of FTC team 37081.</p>
+            <p className="go">
+              <a className="button" href="#join">
+                Join the club
+              </a>
+              <a className="button quiet" href="#match">
+                Drive the robot
+              </a>
+            </p>
+          </div>
+          <p className="aside">Click a letter</p>
+        </World>
+
+        <World id="award" name="award" len={2}>
+          <div className="copy show" data-from="-1" data-to="0.46">
+            <h2>Innovate Award</h2>
+            <p>Waterloo Qualifier, December 6, 2026. Our first FTC competition.</p>
+          </div>
+          <div className="copy show" data-from="0.56">
+            <h2>It was for the swerve</h2>
+            <p>We designed, machined and programmed our own drivetrain.</p>
+            <div className="proof">
+              <Image src="/images/swerve-plate-mill.webp" alt="One of our aluminum swerve plates being cut on a CNC mill" width={1600} height={899} sizes="320px" />
+              <Image src="/images/swerve-underside.webp" alt="The underside of our first FTC robot, with its four swerve modules" width={900} height={760} sizes="220px" />
             </div>
-          ))}
-          <div className="proof-signal" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-            <span />
           </div>
-        </div>
-      </section>
+        </World>
 
-      <section className="programs section-shell" id="programs" aria-labelledby="programs-title">
-        <div className="section-heading">
-          <h2 id="programs-title">
-            Start curious.
-            <br />
-            Leave capable.
-          </h2>
-        </div>
-
-        <div className="program-grid">
-          {siteContent.programs.map((program) => (
-            <article className="program-card" key={program.title}>
-              <div className="program-card-top">
-                <span>{program.number}</span>
-                <span className="program-icon" aria-hidden="true">
-                  +
-                </span>
-              </div>
-              <h3>{program.title}</h3>
-              <p>{program.summary}</p>
-              <span className="program-detail">{program.detail}</span>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="photo-break" aria-label="Students building a robot together">
-        <Image
-          src="/images/workshop-build.webp"
-          alt="Two students collaborating on a small wheeled robot"
-          fill
-          sizes="100vw"
-        />
-        <p>
-          Lesson <span>→</span> project <span>→</span> team <span>→</span> competition
-        </p>
-      </section>
-
-      <section className="mechmania section-shell" id="mechmania" aria-labelledby="mechmania-title">
-        <div className="mechmania-heading">
-          <div>
-            <p className="section-kicker">Proof, not promises</p>
-            <h2 id="mechmania-title">
-              Cameron wins
-              <br />
-              MechMania 2026.
-            </h2>
+        <World id="club" name="club" len={2.6}>
+          <div className="copy">
+            <h2 className="sr">What we do</h2>
+            <ol className="steps">
+              {disciplines.map((d, i) => (
+                <li key={d.title} data-from={i === 0 ? -1 : i / 4} data-to={i === 3 ? 2 : (i + 1) / 4}>
+                  <h3>{d.title}</h3>
+                  <p>{d.summary}</p>
+                </li>
+              ))}
+            </ol>
           </div>
-          <p>
-            Two robot challenges. Weeks of CAD, circuits, fabrication, debugging, and
-            driving. One regional championship at the University of Waterloo.
-          </p>
-        </div>
+          <p className="aside">About 20 students, Grades 9 to 12</p>
+        </World>
 
-        <div className="victory-layout">
-          <figure className="victory-photo">
-            <Image
-              src="/images/cameron-team.webp"
-              alt="Cameron Robotics members posing together after MechMania 2026"
-              fill
-              sizes="(max-width: 850px) 100vw, 68vw"
-            />
-            <figcaption>CAMERON ROBOTICS · MECHMANIA 2026</figcaption>
-          </figure>
-          <aside className="victory-badge" aria-label="MechMania champions">
-            <span>MM</span>
-            <strong>1st</strong>
-            <p>2026<br />CHAMPIONS</p>
-          </aside>
-        </div>
+        <World id="aim" name="aim" len={2}>
+          <div className="copy show" data-from="-1">
+            <h2>Rookie season</h2>
+            <p>Our first year in FIRST Tech Challenge. The game is BIOBUZZ.</p>
+          </div>
+        </World>
 
-        <div className="challenge-grid">
-          {siteContent.challenges.map((challenge, index) => (
-            <article key={challenge.title}>
-              <span>CHALLENGE 0{index + 1}</span>
-              <h3>{challenge.title}</h3>
-              <p>{challenge.summary}</p>
-            </article>
-          ))}
-          <a
-            className="challenge-link"
-            href={externalLinks.mechmania}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Explore MechMania <Arrow />
-          </a>
-        </div>
+        <World id="match" name="match" len={1.2}>
+          <Drive />
+        </World>
 
-        <div className="mechmania-gallery" aria-label="Cameron Robotics at MechMania 2026">
-          <figure>
-            <Image
-              src="/images/competition-robots.webp"
-              alt="Cameron's MechMania robots and controls on a workbench"
-              fill
-              sizes="(max-width: 700px) 100vw, 56vw"
-            />
-          </figure>
-          <figure>
-            <Image
-              src="/images/competition-team.webp"
-              alt="Cameron students making adjustments to their MechMania robot"
-              fill
-              sizes="(max-width: 700px) 100vw, 42vw"
-            />
-          </figure>
-        </div>
-      </section>
+        <World id="robot" name="parts" len={3}>
+          <div className="copy show" data-from="-1" data-to="0.24">
+            <h2>Robot two</h2>
+            <p>1,419 parts, still in CAD.</p>
+          </div>
+          <svg className="leaders" aria-hidden="true">
+            {plates.map((c) => (
+              <line key={c.name} />
+            ))}
+            {plates.map((c) => (
+              <circle key={c.name} r="5" />
+            ))}
+          </svg>
+          <ul className="notes">
+            {plates.map((c) => (
+              <li key={c.name} data-note>
+                {c.name}
+              </li>
+            ))}
+          </ul>
+          <div className="copy right show" data-from="0.9">
+            <h2>Next up</h2>
+            <p>Central Toronto Qualifier, February 6, 2027.</p>
+          </div>
+        </World>
 
-      <section className="ftc" id="ftc" aria-labelledby="ftc-title">
-        <div className="section-shell ftc-inner">
-          <div className="ftc-heading">
-            <h2 id="ftc-title">
-              FIRST Tech
+        <World id="films" name="films" len={1.6}>
+          <Films />
+        </World>
+
+        <div className="paper" data-cover>
+          <section className="sheet" id="mechmania">
+            <h2>
+              MechMania
               <br />
-              Challenge.
+              champions
             </h2>
-            <div className="ftc-brief">
+            <div className="sheet-lead">
               <p>
-                In 2026–27, Cameron begins its first FTC season: one competition robot,
-                every discipline working together.
+                Two challenges, two robots, one regional championship. After weeks of CAD, circuits, fabrication and debugging, we won
+                MechMania 2026 at the University of Waterloo.
               </p>
-              <a
-                className="button button-light"
-                href={externalLinks.first}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Explore FTC <Arrow />
+              <dl>
+                <div>
+                  <dt>Sharpshooter</dt>
+                  <dd>Collect rings and score them into bins at different heights.</dd>
+                </div>
+                <div>
+                  <dt>Tree Planting</dt>
+                  <dd>Pick up model saplings and plant as many as possible in a lane.</dd>
+                </div>
+              </dl>
+              <a className="link" href={links.mechmania} target="_blank" rel="noreferrer">
+                About MechMania
               </a>
             </div>
-          </div>
-
-          <div className="ftc-visual">
-            <figure className="ftc-photo ftc-photo-main">
-              <Image
-                src="/images/ftc-competition.webp"
-                alt="FIRST Tech Challenge teams and robots competing on the championship field"
-                fill
-                sizes="(max-width: 850px) 100vw, 64vw"
-              />
-            </figure>
-            <div className="ftc-signature">
-              <span aria-hidden="true">FTC</span>
-              <a
-                href={externalLinks.firstPhotos}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Official FIRST photos <Arrow />
-              </a>
+            <div className="wall">
+              <figure>
+                <Image src="/images/cameron-team.webp" alt="Cameron Robotics members together after MechMania 2026" fill sizes="100vw" />
+              </figure>
+              <figure>
+                <Image src="/images/competition-robots.webp" alt="Our two MechMania robots and a controller on a workbench" fill sizes="(max-width: 820px) 50vw, 34vw" />
+              </figure>
+              <figure>
+                <Image src="/images/field-demo.webp" alt="Members crowded around the field while one of our robots drives" fill sizes="(max-width: 820px) 100vw, 66vw" />
+              </figure>
+              <figure>
+                <Image src="/images/mechmania-focus.webp" alt="A member driving with a controller while the others watch" fill sizes="(max-width: 820px) 100vw, 66vw" />
+              </figure>
+              <figure>
+                <Image src="/images/competition-team.webp" alt="Members adjusting their robot between matches" fill sizes="(max-width: 820px) 50vw, 34vw" />
+              </figure>
             </div>
-            <figure className="ftc-photo ftc-photo-detail">
-              <Image
-                src="/images/ftc-pit-build.webp"
-                alt="FIRST Tech Challenge students making adjustments to their robot in the pits"
-                fill
-                sizes="(max-width: 600px) 100vw, 32vw"
-              />
+          </section>
+
+          <section className="sheet first">
+            <figure>
+              <Image src="/images/workshop-build.webp" alt="Two members working on a small wheeled robot" fill sizes="(max-width: 820px) 100vw, 60vw" />
             </figure>
+            <div>
+              <h2>Never built anything?</h2>
+              <p>Come anyway. Beginners and experienced members build side by side.</p>
+            </div>
+          </section>
+          <div className="teeth" aria-hidden="true" />
+        </div>
+
+        <World id="sponsor" name="sponsor" len={1.9} under>
+          <Sponsor />
+        </World>
+
+        <World id="join" name="join" len={0.4}>
+          <h2 className="sr">Build with us</h2>
+          <div className="copy">
+            <p>New members and mentors are welcome all year. Ask at the school, or write to us.</p>
+            <Address />
+            <p className="go">
+              <a className="button" href={links.school} target="_blank" rel="noreferrer">
+                Cameron Heights
+              </a>
+              <a className="button quiet" href={contact.instagram} target="_blank" rel="noreferrer">
+                Instagram
+              </a>
+            </p>
           </div>
-        </div>
-      </section>
-
-      <section className="workshop section-shell" aria-labelledby="workshop-title">
-        <div className="workshop-image">
-          <Image
-            src="/images/robotics-workshop.webp"
-            alt="Cameron Robotics students working with tools and electronics in the school workshop"
-            fill
-            sizes="(max-width: 850px) 100vw, 58vw"
-          />
-        </div>
-        <div className="workshop-copy">
-          <h2 id="workshop-title">Your first build belongs here.</h2>
-          <p>
-            Cameron Robotics brings beginners and experienced students into the same room.
-            Members learn by doing, then return ready to help the next person start.
-          </p>
-        </div>
-      </section>
-
-      <section className="connect" id="connect" aria-labelledby="connect-title">
-        <div className="section-shell connect-inner">
-          <p className="section-kicker">Students · mentors · partners</p>
-          <h2 id="connect-title">Come build the next season.</h2>
-          <p>
-            Want to join, mentor, donate equipment, or support the team? Connect with
-            Cameron Heights and ask about Cameron Robotics.
-          </p>
-          <a
-            className="button button-dark"
-            href={externalLinks.school}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Visit Cameron Heights <Arrow />
-          </a>
-        </div>
-      </section>
-
-      <footer className="site-footer page-shell">
-        <Wordmark />
-        <p>
-          A student-led club at Cameron Heights Collegiate Institute
-          <br />
-          Kitchener, Ontario
-        </p>
-        <div className="footer-links">
-          <a href="#top">Back to top ↑</a>
-          <a href={externalLinks.school} target="_blank" rel="noreferrer">
-            Cameron Heights ↗
-          </a>
-        </div>
-      </footer>
-    </main>
+          <footer>
+            <p>Student-led at Cameron Heights Collegiate Institute, Kitchener, Ontario</p>
+            <p>
+              <a href={links.team} target="_blank" rel="noreferrer">
+                FTC 37081
+              </a>{" "}
+              <a href={links.first} target="_blank" rel="noreferrer">
+                FIRST Tech Challenge
+              </a>
+            </p>
+          </footer>
+        </World>
+      </main>
+    </>
   );
 }

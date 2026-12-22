@@ -15,6 +15,28 @@ Then open [http://localhost:3000](http://localhost:3000).
 
 Public facts, programs, navigation, and external links are kept in `content/site.ts`. Update that file when club details are confirmed. Photos live in `public/images` and should only be replaced with media approved for public use.
 
+## The 3D scenes
+
+One WebGL canvas (three.js) lies behind the whole page. Every `<section data-world="...">` in `app/page.tsx` owns a
+stretch of the scroll bar and has a scene of its own in `components/stage/worlds`; `components/stage/engine.ts` draws
+them and opens each one through a hexagon in the one before.
+
+- `public/3d` holds the models, made from the CAD of our second robot, our swerve module and FIRST's field.
+  `robot-lite` is the smaller robot that phones get.
+- Two seconds after the last touch a scene comes to rest: `develop.ts` adds up 96 slightly different pictures of it, with
+  softer light (`sky.ts`) and a robot of six times as many triangles (`fine.ts`, `robot-fine`), and then stops drawing.
+- `components/stage/sim` is the driving simulator: the match, its physics and the robot's numbers, with tests.
+- `components/stage/stickers.json` says where sponsors' logos go on the robot.
+- `public/films` holds the two short films and their still pictures. Their titles, and the note that the sponsors in the
+  first one are placeholders, are in `content/site.ts`.
+- Without WebGL or scripts the page falls back to plain coloured sections (`data-stage="off"` in `app/globals.css`).
+- With "reduce motion" on, the scenes cut instead of opening and nothing moves by itself.
+
+## Sponsorship package
+
+`sponsorship/package.html` is the source of `public/cameron-robotics-sponsorship.pdf`; how to make the PDF is written at
+its top. The levels are also in `content/site.ts`: change both.
+
 ## Photo credits
 
 FTC competition photography is provided by [FIRST](https://www.firstinspires.org/about/press-room/first-photos) for promotion of FIRST programs:
@@ -27,6 +49,7 @@ FTC competition photography is provided by [FIRST](https://www.firstinspires.org
 ```bash
 npm run lint
 npm run typecheck
+npm test
 npm run build
 ```
 

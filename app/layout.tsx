@@ -1,32 +1,41 @@
-import type { Metadata } from "next";
-import { siteUrl } from "@/content/site";
+import type { Metadata, Viewport } from "next";
+import { Barlow, Barlow_Condensed } from "next/font/google";
+import localFont from "next/font/local";
+import { site, siteUrl } from "@/content/site";
 import "./globals.css";
+
+const jersey = localFont({ src: "./fonts/cameron-jersey.woff2", variable: "--font-jersey", display: "block" });
+const barlow = Barlow({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-barlow" });
+const condensed = Barlow_Condensed({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-condensed" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "Cameron Robotics | Cameron Heights",
-  description:
-    "A student-led robotics and programming club at Cameron Heights Collegiate Institute in Kitchener, Ontario.",
+  title: site.title,
+  description: site.description,
   openGraph: {
     title: "Cameron Robotics",
-    description:
-      "Learn to code, wire, design, build, and compete at Cameron Heights.",
+    description: site.description,
     type: "website",
-    images: [
-      {
-        url: "/images/cameron-team.webp",
-        width: 2200,
-        height: 1650,
-        alt: "Cameron Robotics members at MechMania 2026",
-      },
-    ],
+    images: [{ url: "/images/og.jpg", width: 1200, height: 630, alt: "Cameron Robotics' FTC robot under the club's name in gold blocks" }],
   },
+  twitter: { card: "summary_large_image" },
 };
+
+export const viewport: Viewport = { themeColor: "#0a35d8" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html
+      lang="en"
+      data-stage="off"
+      suppressHydrationWarning
+      className={`${jersey.variable} ${barlow.variable} ${condensed.variable}`}
+    >
+      <body>
+        {/* without scripts the page stays a plain one; with them it waits for the 3D scenes */}
+        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.dataset.stage='loading'" }} />
+        {children}
+      </body>
     </html>
   );
 }

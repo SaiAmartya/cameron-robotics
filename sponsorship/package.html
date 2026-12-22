@@ -1,0 +1,396 @@
+<!doctype html>
+<!--
+  The sponsorship package. To make the PDF: open this file in Chrome, print, "Save as PDF",
+  no margins, background graphics on, and save it as public/cameron-robotics-sponsorship.pdf.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sponsor Cameron Robotics, 2026–27</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:ital,wght@0,400;0,500;0,600;1,500&display=block" />
+    <style>
+      @font-face {
+        font-family: Jersey;
+        src: url("../app/fonts/cameron-jersey.woff2");
+      }
+      @page {
+        size: 8.5in 11in;
+        margin: 0;
+      }
+      :root {
+        --ink: #0b1a2b;
+        --sky: #6bb4ee;
+        --pale: #e3f0fb;
+        --deep: #1373a6;
+        --sun: #ffb01f;
+        --edge: 0.62in;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        width: 8.5in;
+        color: var(--ink);
+        font: 500 10.6pt/1.42 Barlow, sans-serif;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+      .page {
+        position: relative;
+        width: 8.5in;
+        height: 11in;
+        overflow: hidden;
+        break-after: page;
+        background: #fff;
+      }
+      .page:last-child {
+        break-after: auto;
+      }
+      header {
+        position: absolute;
+        z-index: 2;
+        inset: 0.42in var(--edge) auto;
+        display: flex;
+        align-items: center;
+        gap: 0.12in;
+        font: 700 13.5pt/1.05 "Barlow Condensed", sans-serif;
+      }
+      header img {
+        height: 0.46in;
+      }
+      header b {
+        margin-left: auto;
+      }
+      h1,
+      h2 {
+        font: 400 31pt/1 Jersey, sans-serif;
+        text-transform: uppercase;
+      }
+      h3 {
+        font: 700 15pt/1.15 "Barlow Condensed", sans-serif;
+      }
+      a {
+        color: inherit;
+      }
+
+      .cover {
+        background: var(--deep);
+        color: #fff;
+      }
+      .cover h1 {
+        position: absolute;
+        z-index: 2;
+        top: 1.16in;
+        left: var(--edge);
+        font-size: 44pt;
+        line-height: 1.02;
+      }
+      .cover .lead {
+        position: absolute;
+        z-index: 2;
+        top: 2.5in;
+        left: var(--edge);
+        font-size: 13pt;
+      }
+      .cover .robot {
+        position: absolute;
+        top: 2.42in;
+        left: 0;
+        width: 8.5in;
+        height: 4.48in;
+        object-fit: cover;
+        object-position: 50% 0;
+        mask: linear-gradient(transparent, #000 0.45in);
+      }
+      .stats {
+        position: absolute;
+        inset: 6.9in 0 auto;
+        height: 0.98in;
+        padding: 0 var(--edge);
+        display: grid;
+        grid-template-columns: 1fr 1.06fr 1.12fr 1.32fr;
+        gap: 0.2in;
+        align-items: center;
+        background: var(--sun);
+        color: var(--ink);
+        font-size: 9.6pt;
+        line-height: 1.25;
+      }
+      .stats b {
+        display: block;
+        font: 700 21pt/1.1 "Barlow Condensed", sans-serif;
+        white-space: nowrap;
+      }
+      .about {
+        position: absolute;
+        inset: 7.88in 0 0;
+        padding: 0.24in var(--edge) 0;
+        display: grid;
+        grid-template-columns: 1.16fr 1fr;
+        gap: 0.42in;
+        background: #fff;
+        color: var(--ink);
+        font-size: 9.9pt;
+        line-height: 1.4;
+      }
+      .about h3 {
+        margin-bottom: 0.05in;
+      }
+      .about p + p {
+        margin-top: 0.08in;
+      }
+      .about li {
+        list-style: none;
+        padding: 0.062in 0;
+        border-top: 1px solid var(--sky);
+      }
+      .about li:first-child {
+        border: 0;
+        padding-top: 0;
+      }
+
+      .inner {
+        padding: 1.28in var(--edge) 0;
+      }
+      .note {
+        margin: 0.16in 0 0.2in;
+        max-width: 6.9in;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        font-size: 10pt;
+        line-height: 1.34;
+      }
+      th,
+      td {
+        padding: 0.095in 0.12in;
+        text-align: left;
+        vertical-align: top;
+      }
+      thead th {
+        padding: 0.12in 0.12in 0.11in;
+        font: 600 11pt/1.2 "Barlow Condensed", sans-serif;
+      }
+      thead b {
+        display: block;
+        font: 700 21pt/1.05 "Barlow Condensed", sans-serif;
+      }
+      thead .b {
+        background: #d28a54;
+      }
+      thead .s {
+        background: #d3d9df;
+      }
+      thead .g {
+        background: var(--sun);
+      }
+      tbody tr + tr {
+        border-top: 1px solid var(--sky);
+      }
+      tbody th {
+        padding-left: 0;
+        font: 700 12pt/1.2 "Barlow Condensed", sans-serif;
+      }
+      tbody td:last-child {
+        background: #fff3d9;
+      }
+      col:first-child {
+        width: 1.12in;
+      }
+      .where {
+        position: absolute;
+        inset: auto 0 0;
+        height: 4.5in;
+      }
+      .where img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 50% 60%;
+      }
+
+      .help {
+        display: grid;
+        grid-template-columns: 1fr 2.75in;
+        gap: 0.4in;
+        align-items: end;
+      }
+      .help img {
+        display: block;
+        width: 100%;
+      }
+      .help p {
+        margin-top: 0.14in;
+        font-size: 11.4pt;
+      }
+      .ways {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 0.42in;
+        margin-top: 0.24in;
+      }
+      .ways div {
+        padding: 0.1in 0 0.13in;
+        border-top: 1px solid var(--sky);
+      }
+      .terms {
+        position: absolute;
+        inset: 6.36in 0 auto;
+        padding: 0.24in var(--edge) 0.26in;
+        background: var(--pale);
+      }
+      .terms p {
+        margin-top: 0.04in;
+        max-width: 6.7in;
+      }
+      .steps {
+        position: absolute;
+        inset: 8.08in var(--edge) auto;
+      }
+      .steps ol {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.32in;
+        margin-top: 0.14in;
+        list-style: none;
+      }
+      .steps h2 {
+        font-size: 25pt;
+      }
+      .contact {
+        position: absolute;
+        inset: auto 0 0;
+        height: 1.36in;
+        padding: 0 var(--edge);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--sun);
+        font: 600 14pt/1.35 "Barlow Condensed", sans-serif;
+      }
+      .contact strong {
+        display: block;
+        font: 700 21pt/1.2 "Barlow Condensed", sans-serif;
+      }
+      .contact p:last-child {
+        text-align: right;
+      }
+    </style>
+  </head>
+  <body>
+    <section class="page cover">
+      <header><img src="../public/logo.svg" alt="" /><span>Cameron<br />Robotics</span><b>2026–27 season</b></header>
+      <h1>Sponsor our<br />first FTC season</h1>
+      <p class="lead">A student-led robotics team at Cameron Heights Collegiate Institute in Kitchener, Ontario.</p>
+      <img class="robot" src="cover.jpg" alt="Our robot with places for sponsors' logos" />
+      <div class="stats">
+        <p><b>About 20</b>student members</p>
+        <p><b>1st place</b>MechMania 2026</p>
+        <p><b>Innovate Award</b>Waterloo Qualifier, December 2026</p>
+        <p><b>Top 3% worldwide</b>in autonomous (FTCScout, December 22, 2026)</p>
+      </div>
+      <div class="about">
+        <div>
+          <h3>Who we are</h3>
+          <p>
+            We teach high school students to code, wire, design and build. Many of our members have never had the chance to try robotics before, at home
+            or in class. They start with lessons and small projects, then work up to building competition robots together.
+          </p>
+          <p>
+            In 2026 we won MechMania, a regional robotics championship at the University of Waterloo. This year we are entering the FIRST Tech Challenge
+            (FTC), a global competition where teams design, build and program their own robot.
+          </p>
+        </div>
+        <div>
+          <h3>What you support</h3>
+          <ul>
+            <li><b>Competing:</b> team registration and event costs</li>
+            <li><b>Building:</b> motors, sensors, electronics and metal</li>
+            <li><b>Tools:</b> the equipment our members learn on</li>
+            <li><b>Teaching:</b> parts and kits for students who are new to robotics</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="page">
+      <header><img src="../public/logo.svg" alt="" /><span>Cameron<br />Robotics</span><b>2026–27 season</b></header>
+      <div class="inner">
+        <h2>Sponsorship levels</h2>
+        <p class="note">
+          <b>Levels are based on total value, not just money.</b> Parts, tools, materials and services count the same as cash. For example, $600 worth of
+          parts makes you a Silver sponsor.
+        </p>
+        <table>
+          <colgroup><col /><col /><col /><col /></colgroup>
+          <thead>
+            <tr>
+              <td></td>
+              <th class="b"><b>Bronze</b>Up to $499 in value</th>
+              <th class="s"><b>Silver</b>$500 to $999 in value</th>
+              <th class="g"><b>Gold</b>$1,000+ in value</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th>Logo on our robot</th><td>Small</td><td>Medium</td><td>Large, in the most visible spots: front, both sides and back</td></tr>
+            <tr><th>Logo on team hoodies</th><td>Small</td><td>Medium</td><td>Large</td></tr>
+            <tr><th>Instagram posts</th><td>2 posts: a thank-you and a season recap</td><td>3 posts: a thank-you, a build update and a season recap</td><td>5 posts, including one all about your company</td></tr>
+            <tr><th>Our website</th><td>Logo and link</td><td>Larger logo and link</td><td>Largest logo at the top, with a link and short description</td></tr>
+            <tr><th>Team photo</th><td>A photo of our team and robot to share</td><td>A photo of our team and robot to share</td><td>A photo of our team and robot to share</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="where"><img src="side.jpg" alt="Where Gold, Silver and Bronze logos go on the side of the robot" /></div>
+    </section>
+
+    <section class="page">
+      <header><img src="../public/logo.svg" alt="" /><span>Cameron<br />Robotics</span><b>2026–27 season</b></header>
+      <div class="inner">
+        <div class="help">
+          <div>
+            <h2>Other ways<br />to help</h2>
+            <p>
+              You don't have to give money to be a sponsor. We add up what your donation is worth and give you the matching level, with all the same
+              benefits.
+            </p>
+          </div>
+          <img src="photo.jpg" alt="Robots our members have built" />
+        </div>
+        <div class="ways">
+          <div><h3>Parts and electronics</h3>Motors, servos, sensors, batteries, wiring and controllers</div>
+          <div><h3>Materials</h3>Aluminum, plastic sheet, fasteners and 3D printer filament</div>
+          <div><h3>Tools and equipment</h3>Hand tools, power tools, laptops and 3D printers, new or used</div>
+          <div><h3>Services</h3>Machining, laser cutting, 3D printing, and printing for hoodies or banners</div>
+          <div><h3>Food and gift cards</h3>Meals for build nights and competition days</div>
+          <div><h3>Time and space</h3>Mentoring, workshops, shop tours or a place to practise</div>
+        </div>
+      </div>
+      <div class="terms">
+        <h3>We're happy to discuss terms</h3>
+        <p>
+          These levels are a starting point. If you have something different in mind, such as another type of donation, different benefits or support
+          spread over the season, talk to us and we'll work out something that suits you.
+        </p>
+      </div>
+      <div class="steps">
+        <h2>How to sponsor us</h2>
+        <ol>
+          <li><h3>1. Contact us</h3>Tell us what you'd like to give.</li>
+          <li><h3>2. Agree on terms</h3>We confirm the level, benefits and details together.</li>
+          <li><h3>3. Send your logo</h3>We get it on the robot, hoodies and website.</li>
+        </ol>
+      </div>
+      <div class="contact">
+        <p><strong>Contact us</strong><a href="mailto:cameronheightsrobotics@gmail.com">cameronheightsrobotics@gmail.com</a></p>
+        <p>
+          <a href="https://cameronrobotics.com">cameronrobotics.com</a><br />
+          <a href="https://www.instagram.com/cameron_robotics/">Instagram: @cameron_robotics</a>
+        </p>
+      </div>
+    </section>
+  </body>
+</html>
