@@ -119,16 +119,18 @@ test("with the ramp down the robot turns by itself only when it drives up to a F
 
 test("the points for the raised CELL stay until its tip counts", () => {
   const s = new Sim(dice(9));
-  put(s, -0.3353, -1.0, 0);
-  let most = 0;
-  let lost = 0;
-  for (let t = 0; t < 14 && !s.tips; t += 1 / 60) {
-    go(s, 1 / 60, { fire: true });
+  put(s, -0.32, -1.4, Math.PI / 2);
+  go(s, 1);
+  let most = s.score().total;
+  const start = most;
+  for (let t = 0; t < 6 && !s.tips; t += 1 / 60) {
+    go(s, 1 / 60, { fire: t < 0.4 });
     const { total } = s.score();
-    lost = Math.max(lost, most - total);
-    most = Math.max(most, total);
+    assert.ok(total >= most, `points went down from ${most} to ${total}`);
+    most = total;
   }
-  assert.ok(lost <= 1, `points went down by ${lost}`);
+  assert.equal(s.tips, 1);
+  assert.ok(most >= start + 14, `${start} to ${most}`);
 });
 
 test("the ramp does not go through a wall, a FLOWER or the HIVE's frame", () => {

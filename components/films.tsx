@@ -53,6 +53,7 @@ export default function Films() {
       <dialog
         ref={box}
         className="player"
+        data-solid
         aria-label={film ? `Film: ${film.title}` : "Film"}
         onClose={() => setOpen(null)}
         onClick={(e) => e.target === e.currentTarget && setOpen(null)}

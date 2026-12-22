@@ -106,7 +106,7 @@ export class Title implements World {
     const half = Math.max(v.width / 2 / (this.portrait ? 0.86 : 0.93) / f.aspect, v.height / high);
     const tan = Math.tan((FOV / 2) * RAD);
     const eye = back + half / tan;
-    const near = this.portrait ? (f.height < 740 ? 3.2 : 2.75) : 1.7;
+    const near = this.portrait ? (f.height < 740 ? 3.35 : 2.75) : 1.7;
     const stand = eye - near;
     // on a phone the last page has more to say under the robot
     const floor = this.portrait ? (closing ? Math.max(0.16, 1 - 700 / f.height) : 0.37) : 0.84;
@@ -122,7 +122,7 @@ export class Title implements World {
     v.update(Math.min(dt, 1 / 30));
 
     // slow drift with the pointer; scrolling pushes in on the robot
-    const go = closing ? 0 : smooth(0, 1, f.p) * (this.portrait ? 0.15 : 0.35) + f.leave * 0.65;
+    const go = closing ? 0 : smooth(0, 1, f.p) * (this.portrait ? (f.height < 740 ? 0.06 : 0.15) : 0.35) + f.leave * 0.65;
     const lean = f.still ? 0 : 1;
     const [ty, z, el, r] = keys(go, [
       [0, back, level, 0.6, half * Math.min(1, f.aspect)],

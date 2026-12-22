@@ -171,7 +171,9 @@ export class Match implements World {
   }
 
   get restless() {
-    return drive.get().mode === "drive" || (drive.get().mode === "watch" && !this.frozen);
+    // after the end it runs on until the last ball lies still: it may still count
+    const { mode } = drive.get();
+    return mode === "drive" || (mode === "watch" && !this.frozen) || (mode === "done" && !this.sim.quiet);
   }
 
   door(): [number, number] {

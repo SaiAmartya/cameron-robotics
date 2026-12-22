@@ -473,7 +473,6 @@ h2 {
 }
 
 .player {
-  pointer-events: auto;
   border: 0;
   padding: 0;
   margin: auto;

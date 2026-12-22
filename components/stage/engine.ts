@@ -380,7 +380,11 @@ export class Stage {
   private reveal(target: HTMLElement) {
     const slot = this.slots.find((s) => s.section.contains(target));
     if (!slot || !target.matches(":focus-visible")) return;
-    if (scrollY < slot.open - 4 || scrollY > slot.close + 4) scrollTo({ top: slot.open + 2, behavior: "instant" });
+    if (scrollY >= slot.open - 4 && scrollY <= slot.close + 4) return;
+    const go = () => scrollTo({ top: slot.open + 2, behavior: "instant" });
+    go();
+    // for a text field the browser scrolls once more by itself
+    requestAnimationFrame(go);
   }
 
   private current() {
