@@ -3,7 +3,7 @@ import Drive from "@/components/drive";
 import Films from "@/components/films";
 import Sponsor, { Address } from "@/components/sponsor";
 import Stage from "@/components/stage/stage";
-import { contact, disciplines, links, navigation, plates } from "@/content/site";
+import { contact, disciplines, features, links, navigation, plates } from "@/content/site";
 
 function World({
   id,
@@ -122,10 +122,17 @@ export default function Home() {
           <Drive />
         </World>
 
-        <World id="robot" name="parts" len={3}>
-          <div className="copy show" data-from="-1" data-to="0.24">
+        <World id="robot" name="parts" len={5}>
+          <div className="copy show" data-from="-1" data-to="0.45">
             <h2>Robot two</h2>
-            <p>1,419 parts, still in CAD.</p>
+            <ul className="features">
+              {features.map((f, i) => (
+                <li key={f.title} data-from={i === 0 ? -1 : i * 0.084} data-to={i === 4 ? 1 : (i + 1) * 0.084}>
+                  <h3>{f.title}</h3>
+                  <p>{f.summary}</p>
+                </li>
+              ))}
+            </ul>
           </div>
           <svg className="leaders" aria-hidden="true">
             {plates.map((c) => (
@@ -142,7 +149,7 @@ export default function Home() {
               </li>
             ))}
           </ul>
-          <div className="copy right show" data-from="0.9">
+          <div className="copy right show" data-from="0.94">
             <h2>Next up</h2>
             <p>Central Toronto Qualifier, February 6, 2027.</p>
           </div>

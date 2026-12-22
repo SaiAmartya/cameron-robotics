@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { films } from "@/content/site";
 
 export default function Films() {
@@ -9,7 +10,7 @@ export default function Films() {
   const box = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    const show = (e: Event) => setOpen((e as CustomEvent<number>).detail);
+    const show = (e: Event) => flushSync(() => setOpen((e as CustomEvent<number>).detail));
     addEventListener("film", show);
     return () => removeEventListener("film", show);
   }, []);
@@ -19,6 +20,8 @@ export default function Films() {
     if (!d) return;
     if (open !== null && !d.open) d.showModal();
     if (open === null && d.open) d.close();
+    // with sound, a browser plays it only if this still belongs to the visitor's click; if not, they press play
+    if (open !== null) d.querySelector("video")?.play().catch(() => {});
   }, [open]);
 
   const film = open === null ? null : films[open];
@@ -60,7 +63,7 @@ export default function Films() {
       >
         {film && (
           <>
-            <video key={film.id} src={`/films/${film.id}.mp4`} poster={`/films/${film.id}.webp`} controls autoPlay playsInline loop />
+            <video key={film.id} src={`/films/${film.id}.mp4`} poster={`/films/${film.id}.webp`} controls playsInline loop />
             <div className="player-bar">
               <h3>{film.title}</h3>
               <button type="button" className="button quiet" onClick={next}>

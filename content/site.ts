@@ -12,6 +12,15 @@ export const navigation = [
   { label: "Films", href: "#films" },
 ] as const;
 
+/** What Robot Two can do; the robot shows them one after the other. */
+export const features = [
+  { title: "FLOWER ramp", summary: "Swings down to unload a FLOWER." },
+  { title: "Auto-aiming turret", summary: "Stays locked on the goal." },
+  { title: "Field-centric driving", summary: "Goes where the driver points." },
+  { title: "Adjustable hood", summary: "Sets the arc for every distance." },
+  { title: "Four-shot burst", summary: "Fires four POLLEN back to back." },
+] as const;
+
 /** Name plates shown while the robot is apart. `at` is a place on the assembled robot in CAD metres. */
 export const plates = [
   { name: "Flywheel", at: [0, -0.068, 0.29] },
@@ -19,7 +28,7 @@ export const plates = [
   { name: "Turret", at: [0, -0.068, 0.2] },
   { name: "Intake", at: [0, 0.135, 0.093] },
   { name: "Battery", at: [0, -0.203, 0.093] },
-  { name: "Mecanum wheels", at: [0.122, 0.0525, 0.0536] },
+  { name: "Mecanum wheels", at: [0.13, 0.0525, 0.0536] },
 ] as const;
 
 /** The four steps of the robot in the club scene. */

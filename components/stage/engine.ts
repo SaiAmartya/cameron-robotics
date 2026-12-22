@@ -206,7 +206,7 @@ export class Stage {
       this.add(name);
     }
     const { parts, aim, match, award, films: garage, club, sponsor, join } = this.worlds;
-    parts.attach(robot, plates.map((c) => c.at));
+    parts.attach(robot, pollen, plates.map((c) => c.at));
     garage.attach(robot);
     club.attach(robot);
     sponsor.attach(robot);
@@ -340,6 +340,7 @@ export class Stage {
     const narrow = this.width < 820;
     const reach = narrow ? 26 : 90;
     const gap = narrow ? 40 : 58;
+    const rise = narrow ? 60 : 24;
     const all = this.worlds.parts.labels.map((l, k) => ({
       ...this.notes[k],
       on: l.on > 0,
@@ -351,7 +352,7 @@ export class Stage {
     for (const side of [-1, 1]) {
       // one below the other, so that no plate covers the next and no lines cross
       let floor = -Infinity;
-      for (const n of all.filter((n) => n.side === side).sort((a, b) => a.y - b.y)) floor = n.at = Math.max(n.y - 24, floor + gap);
+      for (const n of all.filter((n) => n.side === side).sort((a, b) => a.y - b.y)) floor = n.at = Math.max(n.y - rise, floor + gap);
     }
     for (const n of all) {
       n.el.toggleAttribute("data-on", n.on);
