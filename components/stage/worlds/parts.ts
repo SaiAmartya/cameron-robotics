@@ -76,9 +76,10 @@ export class Parts implements World {
     const [az, el, z, r, sx, sy, narrow, high] = keys(f.p, [
       [0, 212, 20, 0.15, 0.36, 0.42, 0.04, 0.36, 0.45],
       [step * 1.5, 204, 32, 0.17, 0.38, 0.44, 0.04, 0.38, 0.45],
-      [step * 2.5, 205, 28, 0.14, 0.47, 0.4, 0.04, 0.47, 0.45],
+      [step * 2.5, 205, 28, 0.14, 0.47, 0.44, 0.04, 0.47, 0.45],
       [step * 3.5, 236, 13, 0.24, 0.27, 0.5, 0.04, 0.34, 0.5],
       [step * 4.5, 222, 7, 0.6, 0.72, 0.44, 0.02, 0.7, 0.52],
+      [0.45, 199, 12, 0.42, 0.61, 0.32, 0.03, 0.57, 0.5],
       [0.52, 176, 18, 0.24, 0.5, 0.2, 0.05, 0.43, 0.14],
       [0.676, 214, 15, 0.3, 0.72, 0, 0, 0.62, 0.14],
       [0.844, 262, 13, 0.3, 0.72, 0, 0, 0.62, 0.14],
@@ -90,7 +91,8 @@ export class Parts implements World {
         target: [0, 0, z],
         az: az + f.px * 5 * lean,
         el: el + f.py * 2 * lean,
-        r: wide ? r : narrow,
+        // in a window that is hardly wider than tall it keeps off the words
+        r: wide ? r * Math.max(1, 1.8 / f.aspect) : narrow,
         fov: 26,
         shift: wide ? [sx, sy] : [0, high],
       },
@@ -104,7 +106,7 @@ export class Parts implements World {
     const q = (n: number) => clamp(k - n);
     // it turns under its shooter, then goes straight to and fro while it turns back
     const h = -150 * RAD * smooth(0.1, 1, q(1)) * (1 - smooth(0.1, 0.9, q(2)));
-    const go = Math.sin(smooth(0.05, 0.95, q(2)) * Math.PI * 2) * 0.2;
+    const go = Math.sin(smooth(0.05, 0.95, q(2)) * Math.PI * 2) * 0.17;
     const x = Math.cos(ACROSS) * go;
     const y = -Math.sin(ACROSS) * go;
     robot.place(x, y, h);

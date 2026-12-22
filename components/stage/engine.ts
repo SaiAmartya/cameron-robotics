@@ -340,7 +340,7 @@ export class Stage {
     const narrow = this.width < 820;
     const reach = narrow ? 26 : 90;
     const gap = narrow ? 40 : 58;
-    const rise = narrow ? 60 : 24;
+    const rise = narrow && this.height > SHORT ? 60 : 24;
     const all = this.worlds.parts.labels.map((l, k) => ({
       ...this.notes[k],
       on: l.on > 0,
