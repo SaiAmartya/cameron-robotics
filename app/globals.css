@@ -572,38 +572,58 @@ h2 {
 
 /* -------------------------------------------------------------------- club */
 
-.world-club .copy {
-  bottom: auto;
-  top: 52%;
-  transform: translateY(-50%);
-  width: max-content;
-}
-
 .steps {
   margin: 0;
   padding: 0;
   list-style: none;
+  display: grid;
 }
 
-.steps h3 {
-  font: 400 clamp(56px, min(9.6vw, 17svh), 172px) / 0.94 var(--display);
-  color: #cbc8bc;
-  transition: color 0.2s;
+/* one line at a time; the words themselves are in the film */
+.steps li {
+  grid-area: 1 / 1;
+  align-self: end;
+  opacity: 0;
+  transition: opacity 0.25s;
 }
 
-.steps li[data-on] h3 {
-  color: var(--ink);
+.steps li[data-on] {
+  opacity: 1;
 }
 
+/* the link lands where the word is on the paper */
+.world-club {
+  scroll-margin-top: calc(-1 * var(--open) - var(--len) * 10svh);
+}
+
+/* beside the robot */
 .steps p {
-  max-height: 0;
-  overflow: hidden;
-  transition: max-height 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+  max-width: 21ch;
 }
 
-.steps li[data-on] p {
-  max-height: 4.4em;
-  padding: 2px 0 16px;
+/* where it reaches into the drawing */
+[data-stage="on"] .steps li {
+  text-shadow:
+    0 0 4px var(--halo, #f1ebdd),
+    0 0 12px var(--halo, #f1ebdd),
+    0 0 12px var(--halo, #f1ebdd);
+}
+
+[data-stage="on"] .steps li:nth-child(even) {
+  --halo: #000;
+}
+
+.steps li:nth-child(even),
+.world-club .copy:has(li:nth-child(even)[data-on]) ~ .aside {
+  color: #fff;
+}
+
+.world-club .aside {
+  transition: opacity 0.25s;
+}
+
+.world-club .copy:not(:has(li[data-on])) ~ .aside {
+  opacity: 0;
 }
 
 /* ------------------------------------------------------------ the driving */
@@ -1265,12 +1285,15 @@ footer p + p {
     font-size: min(4.55vw, 18px);
   }
 
-  .copy,
-  .world-club .copy {
+  .copy {
     width: auto;
     right: var(--edge);
     bottom: max(26px, env(safe-area-inset-bottom));
     line-height: 1.34;
+  }
+
+  .steps p {
+    max-width: none;
   }
 
   .copy h2 {
@@ -1290,15 +1313,6 @@ footer p + p {
   .notes li {
     padding: 8px 10px 9px;
     font-size: 18px;
-  }
-
-  .world-club .copy {
-    top: auto;
-    transform: none;
-  }
-
-  .steps h3 {
-    font-size: min(17vw, 10svh);
   }
 
   .proof {
@@ -1551,6 +1565,7 @@ footer p + p {
     font-size: 17px;
   }
 
+  .world-club .aside,
   .world-films .copy p,
   .world-join .copy > p:first-child,
   .sponsor h2 + p,
@@ -1716,13 +1731,19 @@ footer p + p {
     color: var(--shine);
   }
 
-  & .steps h3 {
+  & .steps li {
+    grid-area: auto;
+    opacity: 1;
     color: inherit;
+    padding-bottom: 16px;
   }
 
-  & .steps p {
-    max-height: none;
-    padding: 2px 0 16px;
+  & .steps h3 {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    font: 400 clamp(56px, min(9.6vw, 17svh), 172px) / 0.94 var(--display);
   }
 
   & .features li {

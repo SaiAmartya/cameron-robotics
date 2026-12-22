@@ -27,6 +27,10 @@ them and opens each one through a hexagon in the one before.
   softer light (`sky.ts`) and a robot of six times as many triangles (`fine.ts`, `robot-fine`), and then stops drawing.
 - `components/stage/sim` is the driving simulator: the match, its physics and the robot's numbers, with tests.
 - `components/stage/stickers.json` says where sponsors' logos go on the robot.
+- `public/club` holds the film of design, wire, build and code. It was rendered in Blender, every picture of it, and the
+  scroll bar winds it: `reel.ts` decodes the picture that is asked for (HEVC, or AV1 where that is missing),
+  `worlds/club.ts` draws it. A strip below each
+  picture says how near everything in it is, which gives the film depth under the pointer. The last 4 seconds go round.
 - `public/films` holds the two short films and their still pictures. Their titles, and the note that the sponsors in the
   first one are placeholders, are in `content/site.ts`.
 - Without WebGL or scripts the page falls back to plain coloured sections (`data-stage="off"` in `app/globals.css`).
@@ -52,6 +56,11 @@ npm run typecheck
 npm test
 npm run build
 ```
+
+## Analytics
+
+Vercel Web Analytics counts the visits (`<Analytics />` in `app/layout.tsx`); the numbers are in the project's Analytics
+tab on Vercel.
 
 ## Deployment
 

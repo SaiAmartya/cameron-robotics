@@ -7,6 +7,8 @@ export type Frame = {
   dt: number;
   width: number;
   height: number;
+  /** the height that stays in sight while a phone's bars are out */
+  low: number;
   aspect: number;
   /** pointer, -1..1 from the left and from the bottom; `seen` once it has moved */
   px: number;
@@ -259,6 +261,8 @@ export interface World {
   readonly restless?: boolean;
   /** true while somebody plays with it, touching the page or not (a gamepad does not) */
   readonly busy?: boolean;
+  /** a picture made in advance: there is nothing to develop */
+  readonly flat?: boolean;
   /** the picture is about to be developed: hold everything still */
   hold?(): void;
   update(f: Frame): void;

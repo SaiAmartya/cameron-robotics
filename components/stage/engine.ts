@@ -42,7 +42,7 @@ const MAKE: { [K in keyof Worlds]: (r: THREE.WebGLRenderer) => Worlds[K] } = {
   match: (r) => new Match(r),
   award: (r) => new Award(r),
   films: (r) => new Films(r, films.map((f) => f.id)),
-  club: (r) => new Club(r),
+  club: () => new Club(),
   sponsor: (r) => new Sponsor(r),
   join: (r) => new Title(r, { wide: ["BUILD", "WITH US"], tall: ["BUILD", "WITH US"], closing: true }),
 };
@@ -65,6 +65,7 @@ export class Stage {
   private scroll = -1;
   private width = 1;
   private height = 1;
+  private low = 1;
   private pointer = { x: 0, y: 0, tx: 0, ty: 0, seen: false };
   private still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   private hole = new THREE.Scene();
@@ -208,7 +209,6 @@ export class Stage {
     const { parts, aim, match, award, films: garage, club, sponsor, join } = this.worlds;
     parts.attach(robot, pollen, plates.map((c) => c.at));
     garage.attach(robot);
-    club.attach(robot);
     sponsor.attach(robot);
     join.attach(robot, pollen);
     this.touch();
@@ -236,6 +236,8 @@ export class Stage {
     });
     if (!match.ready && !signal.aborted) match.missing();
     await go(() => robot.fill());
+    if (signal.aborted) return;
+    club.load(this.still);
     await go(() => compile(parts, garage, sponsor, join));
     if (signal.aborted) return;
     this.settled = true;
@@ -276,6 +278,8 @@ export class Stage {
   private add<K extends keyof Worlds>(name: K) {
     const world = (this.worlds[name] = MAKE[name](this.renderer));
     for (const s of this.slots) if (s.section.dataset.world === name) s.world = world;
+    // the pictures of what plays by itself do not keep it awake
+    if (world instanceof Club) world.news = () => !world.restless && this.touch();
     if (world instanceof Films) world.open = (i) => dispatchEvent(new CustomEvent("film", { detail: i }));
   }
 
@@ -294,12 +298,13 @@ export class Stage {
     });
   }
 
-  /** the canvas in as many pixels as asked for, within what the picture may have */
+  /** the canvas in as many pixels as asked for, within what the picture may have; true when that changed it, which empties it */
   private size(ratio: number, most: number) {
     const r = Math.min(ratio, Math.sqrt(most / (this.width * this.height)));
-    if (this.renderer.getPixelRatio() === r && this.canvas.width === Math.floor(this.width * r) && this.canvas.height === Math.floor(this.height * r)) return;
+    if (this.renderer.getPixelRatio() === r && this.canvas.width === Math.floor(this.width * r) && this.canvas.height === Math.floor(this.height * r)) return false;
     this.renderer.setPixelRatio(r);
     this.renderer.setSize(this.width, this.height, false);
+    return true;
   }
 
   measure() {
@@ -316,7 +321,7 @@ export class Stage {
     this.flat.right = this.width;
     this.flat.top = this.height;
     this.flat.updateProjectionMatrix();
-    const pin = this.slots[0]?.pin.offsetHeight ?? innerHeight;
+    const pin = (this.low = this.slots[0]?.pin.offsetHeight ?? innerHeight);
     this.slots.forEach((s, i) => {
       s.top = s.section.getBoundingClientRect().top + scrollY;
       const end = s.top + s.section.offsetHeight - pin;
@@ -494,6 +499,10 @@ export class Stage {
         r.clear(true, true, true);
         r.render(studio.scene, studio.camera);
       };
+      if (slot.world.flat) {
+        if (this.size(devicePixelRatio, FINE)) once();
+        return;
+      }
       develop.step(studio, once, () => this.size(devicePixelRatio, FINE));
       return;
     }
@@ -508,6 +517,7 @@ export class Stage {
       dt,
       width: this.width,
       height: this.height,
+      low: this.low,
       aspect: this.width / this.height,
       px: this.pointer.x,
       py: this.pointer.y,
@@ -618,6 +628,7 @@ export class Stage {
     this.listeners.abort();
     drive.reset();
     this.worlds.films?.hush();
+    this.worlds.club?.dispose();
     this.develop.dispose();
     this.renderer.dispose();
   }

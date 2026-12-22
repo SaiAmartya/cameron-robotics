@@ -96,13 +96,13 @@ export default function Home() {
           </div>
         </World>
 
-        <World id="club" name="club" len={2.6}>
+        <World id="club" name="club" len={6}>
           <div className="copy">
             <h2 className="sr">What we do</h2>
             <ol className="steps">
-              {disciplines.map((d, i) => (
-                <li key={d.title} data-from={i === 0 ? -1 : i / 4} data-to={i === 3 ? 2 : (i + 1) / 4}>
-                  <h3>{d.title}</h3>
+              {disciplines.map((d) => (
+                <li key={d.title} data-from={d.from} data-to={d.to}>
+                  <h3 className="sr">{d.title}</h3>
                   <p>{d.summary}</p>
                 </li>
               ))}

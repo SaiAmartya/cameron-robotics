@@ -31,12 +31,12 @@ export const plates = [
   { name: "Mecanum wheels", at: [0.13, 0.0525, 0.0536] },
 ] as const;
 
-/** The four steps of the robot in the club scene. */
+/** The four steps of the robot in the club scene, each with the stretch of its film that suits the line's colour. */
 export const disciplines = [
-  { title: "Design", summary: "Paper sketches, then CAD in Onshape and Fusion." },
-  { title: "Wire", summary: "Motors, servos and sensors. Beginners start on Arduino." },
-  { title: "Code", summary: "Python lessons for new members, Java on the robot." },
-  { title: "Build", summary: "3D printers and a three-axis CNC mill." },
+  { title: "Design", summary: "Paper sketches, then CAD in Onshape and Fusion.", from: -1, to: 0.228 },
+  { title: "Wire", summary: "Motors, servos and sensors. Beginners start on Arduino.", from: 0.285, to: 0.485 },
+  { title: "Build", summary: "3D printers and a three-\u2060axis CNC mill.", from: 0.505, to: 0.72 },
+  { title: "Code", summary: "Python lessons for new members, Java on the robot.", from: 0.757, to: 2 },
 ] as const;
 
 export const films: { id: string; title: string; note?: string }[] = [

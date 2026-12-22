@@ -1,60 +1,204 @@
 import * as THREE from "three";
-import { aim, clamp, damp, keys, Studio, studioLight, type Frame, type World } from "../look";
-import type { Pack } from "../pack";
-import { Robot } from "../robot";
+import { clamp, SHORT, smooth, Studio, type Frame, type World } from "../look";
+import { Reel } from "../reel";
 
-/** One robot in the four steps the club works in: it starts white, gets its motors, comes alive, gets its colours. */
+/** pictures a second where the film goes round by itself */
+const RATE = 30;
+/** a still for each step, for before the film is here and for where it cannot play */
+const STILLS = { wide: [66, 122, 226, 300], tall: [58, 122, 226, 300] } as const;
+/** the part of the picture that has to be seen: from the left, from the top, to the right, to the bottom */
+const SAFE = { wide: [0.015, 0.075, 0.99, 0.95], tall: [0.035, 0.18, 0.965, 0.79] } as const;
+/** what the caption takes at the bottom; on wide windows it stands beside the robot */
+const CAPTION = { wide: 0, tall: 104 } as const;
+/** paper, dark, light, dark: until the first picture is here */
+const PLAIN = ["#f0eadc", "#030203", "#e9e2d3", "#030203"].map((c) => new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace));
+/** the share of the film's height that is picture; below it stands how near everything is */
+const PART = 0.8;
+const SIZE = { wide: [2560, 1440], tall: [864, 1872] } as const;
+type Format = keyof typeof SIZE;
+
+/**
+ * Design, wire, build, code: a film rendered in advance that the scroll bar winds. It knows
+ * how near everything in it is, so that it still has depth under the pointer.
+ */
 export class Club implements World {
-  readonly studio: Studio;
-  private robot?: Robot;
-  private stage = 0;
-  private live = 0;
-  /** 0 to 3 */
-  step = 0;
+  readonly studio = new Studio({ near: "#f1ebdd", far: "#f1ebdd", shadow: "#000000" });
+  /** nothing here gets better by drawing it again */
+  readonly flat = true;
+  private paint: THREE.ShaderMaterial;
+  private format!: Format;
+  private reel: Reel | null = null;
+  private stills: THREE.Texture[] = [];
+  private wanted = false;
+  private looping = false;
+  private clock = 0;
+  private fade = 1;
+  /** what it fades from */
+  private from: { picture: THREE.Texture | null; part: number } = { picture: null, part: PART };
+  /** the film was what showed last, not a still */
+  private film = false;
+  /** told when there is something new to draw */
+  news = () => {};
 
-  constructor(renderer: THREE.WebGLRenderer) {
-    const s = (this.studio = new Studio(
-      { near: "#ffffff", far: "#e9e6da", shadow: "#6b6655", shadowOpacity: 0.32, glow: [0.3, 0.1, 1.1] },
-      { shadowArea: 1 },
-    ));
-    s.scene.environment = studioLight(renderer, { wall: "#ffffff", floor: "#e4e0d2", wallLevel: 0.75, key: 0.75 });
-    s.scene.environmentIntensity = 0.85;
-    s.sun.intensity = 2.2;
-    s.sun.position.set(-1.3, 1.4, 3.6);
+  constructor() {
+    this.paint = new THREE.ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+      uniforms: {
+        now: { value: null },
+        before: { value: null },
+        fade: { value: 1 },
+        /** a plain colour instead of a picture */
+        plain: { value: null },
+        empty: { value: true },
+        /** PART, or 1 for a still */
+        part: { value: 1 },
+        partBefore: { value: PART },
+        texel: { value: new THREE.Vector2() },
+        zoom: { value: new THREE.Vector2(1, 1) },
+        shift: { value: new THREE.Vector2() },
+        lean: { value: new THREE.Vector2() },
+        push: { value: 0 },
+        /** 1 where the background has one colour, so that the picture can end in it */
+        calm: { value: 0 },
+        grain: { value: 0 },
+        dense: { value: 1 },
+      },
+      vertexShader: "varying vec2 q; void main(){ q = position.xy; gl_Position = vec4(position.xy, 0., 1.); }",
+      fragmentShader: /* glsl */ `
+        varying vec2 q; uniform sampler2D now, before; uniform vec3 plain; uniform bool empty; uniform vec2 texel, zoom, shift, lean; uniform float fade, part, partBefore, push, calm, grain, dense;
+        float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        float soft(vec2 p){ vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+        // u from the top left of the picture
+        vec2 at(vec2 u, float part){ u = clamp(u, texel, 1. - texel * 2.); return vec2(u.x, 1. - u.y * part); }
+        float near(vec2 u){ u = clamp(u, texel * 4., 1. - texel * 8.) * .25; return texture2D(now, vec2(u.x, (1. - part) - u.y * part)).r; }
+        // beyond the edge the picture turns back, ever softer, until only the background is left
+        vec3 pic(sampler2D t, vec2 u, float part){
+          vec2 past = max(abs(u - .5) - .5, 0.); float far = length(past / texel);
+          if (far <= 0.) return texture2D(t, at(u, part)).rgb;
+          u -= sign(u - .5) * past * 1.4; vec3 c = vec3(0.);
+          for (int i = 0; i < 24; i++) { float a = float(i) * 2.4; c += texture2D(t, at(u + texel * vec2(cos(a), sin(a)) * sqrt((float(i) + .5) / 24.) * far * .5, part)).rgb; }
+          return mix(c / 24., plain, calm * smoothstep(0., 70., far));
+        }
+        void main(){
+          vec2 u = vec2(q.x, -q.y) * zoom * .5 + shift;
+          if (part < 1.) {
+            vec2 way = lean + (u - .5) * push, v = u;
+            for (int i = 0; i < 3; i++) v = u - way * (near(v) - .45);
+            u = v;
+          }
+          vec3 c = empty ? plain : pic(now, u, part);
+          if (fade < 1.) c = mix(pic(before, u, partBefore), c, fade);
+          vec2 g = gl_FragCoord.xy / dense;
+          c *= 1. + grain * ((soft(g * .9) - .5) * .05 + (soft(g * vec2(.09, .35)) - .5) * .03);
+          gl_FragColor = vec4(c + (hash(gl_FragCoord.xy) - .5) / 255., 1.);
+        }`,
+    });
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.paint);
+    quad.frustumCulled = false;
+    this.studio.scene.clear();
+    this.studio.scene.add(quad);
+    this.prepare(innerWidth > innerHeight ? "wide" : "tall", true);
   }
 
-  attach(robot: Pack) {
-    this.robot = new Robot(robot);
-    this.robot.contact.material.uniforms.uColor.value.set("#45402f");
-    this.studio.scene.add(this.robot.root);
+  get restless() {
+    return this.looping;
+  }
+
+  /** the rest of the page is here: now the film */
+  load(still: boolean) {
+    this.wanted = true;
+    this.prepare(this.format, still);
+  }
+
+  private prepare(format: Format, still: boolean) {
+    if (this.format !== format) {
+      this.dispose();
+      this.format = format;
+      this.looping = this.film = false;
+      this.fade = 1;
+      const loader = new THREE.TextureLoader();
+      this.stills = STILLS[format].map((n) => loader.load(`/club/${format}-${n}.webp`, () => this.news()));
+    }
+    // it would only be fetched for nothing where nothing may move, and is too much where data is short
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+    if (!this.wanted || this.reel || still || connection?.saveData) return;
+    // the large one only where the canvas has the pixels for it
+    const dense = Math.min(devicePixelRatio, matchMedia("(pointer: coarse)").matches ? 1.75 : 2);
+    const width = format === "wide" && innerWidth * dense < 2100 ? 1920 : SIZE[format][0];
+    this.reel = new Reel(["hevc", "av1"].map((kind) => `/club/${format}-${width}-${kind}`), () => this.news());
+    void this.reel.load();
+  }
+
+  dispose() {
+    this.reel?.dispose();
+    this.reel = null;
+    this.stills.forEach((t) => t.dispose());
   }
 
   update(f: Frame) {
-    const wide = f.aspect > 1;
+    const format = f.aspect > 1 ? "wide" : "tall";
+    this.prepare(format, f.still);
+    const u = this.paint.uniforms;
+    const p = clamp(f.p);
+
+    const { reel } = this;
+    const head = reel?.failed || f.still ? null : reel?.head;
+    const step = Math.min(3, Math.floor(p * 4));
+    let source: THREE.Texture = this.stills[step];
+    let film = false;
+    if (reel && head) {
+      // the last fifth of the way belongs to the robot that runs by itself
+      const { loop, sizes } = head;
+      const place = (p / 0.8) * loop;
+      const looping = place >= loop;
+      if (looping !== this.looping) this.clock = 0;
+      this.clock += f.dt;
+      const cut = !looping && this.looping && reel.shown >= 0 && reel.here;
+      this.looping = looping;
+      reel.want(looping ? loop + (Math.floor(this.clock * RATE) % (sizes.length - loop)) : Math.floor(place), cut);
+      const here = reel.shown >= 0 && reel.here;
+      const last = u.now.value as THREE.Texture | null;
+      if (cut) {
+        this.fade = 0;
+        this.from = { picture: reel.before, part: PART };
+      } else if (here && !this.film && last?.image && this.stills.includes(last)) {
+        this.fade = 0.01;
+        this.from = { picture: last, part: 1 };
+      } else if (here) this.fade = Math.min(1, this.fade + f.dt * 4);
+      // the still, as long as this part of the film is on its way here
+      film = here || !this.fade;
+      if (film) source = this.fade ? reel.texture : reel.before;
+    } else this.looping = false;
+    this.film = film;
+
+    u.now.value = source;
+    u.before.value = this.from.picture;
+    u.partBefore.value = this.from.part;
+    u.fade.value = film && this.fade ? this.fade : 1;
+    u.plain.value = PLAIN[step];
+    u.empty.value = !source.image;
+    u.part.value = film ? PART : 1;
+    const [w, h] = SIZE[format];
+    u.texel.value.set(1 / w, 1 / h);
+
+    // it fills the window, or is as large as it can be with everything that matters between the menu and the caption
+    const [left, top, right, bottom] = SAFE[format];
+    const bar = f.height < SHORT ? 54 : 72;
+    const free = f.low - CAPTION[format] - bar;
+    const scale = Math.min(Math.max(f.width / w, f.height / h), f.width / (w * (right - left)), free / (h * (bottom - top)));
+    const high = h * scale;
+    const slack = f.height - high;
+    const y = clamp(bar + free / 2 - ((top + bottom) / 2) * high, Math.min(0, slack), Math.max(0, slack));
+    const above = Math.max(y, bar - top * high);
+    u.zoom.value.set(f.width / (w * scale), f.height / high);
+    u.shift.value.set(0.5, (f.height / 2 - above) / high);
     const lean = f.still ? 0 : 1;
-    this.step = Math.min(3, Math.floor(clamp(f.p) * 4));
-    const [az, el, r] = keys(f.p, [
-      [0, 205, 20, 0.36],
-      [0.35, 160, 24, 0.33],
-      [0.65, 120, 18, 0.32],
-      [1, 60, 22, 0.35],
-    ]);
-    aim(
-      this.studio.camera,
-      { target: [0, 0, 0.16], az: az + f.px * 5 * lean, el: el + f.py * 2 * lean, r: r * (wide ? 1.1 : 0.88), fov: 26, shift: [wide ? 0.42 : 0, wide ? 0.1 : 0.4] },
-      f,
-    );
-    const robot = this.robot;
-    if (!robot) return;
-    this.stage = f.still ? this.step : damp(this.stage, this.step, 6, f.dt);
-    this.live = damp(this.live, this.step >= 2 ? 1 : 0, 4, f.dt) * lean;
-    robot.progress(this.stage, "#ece9e0");
-    // from the third step on it looks at the pointer and everything runs
-    const look = f.seen ? f.px * -1.5 : Math.sin(f.time * 0.9) * 0.8;
-    robot.yaw = damp(robot.yaw, Math.PI + this.live * look, 9, f.dt);
-    robot.hood = 8 + this.live * (f.seen ? (f.py + 1) * 7 : 6 + Math.sin(f.time * 1.7) * 6);
-    robot.drive(this.live * 0.8, 0, 0, f.dt);
-    robot.spin(16 * this.live, 90 * this.live, f.dt);
-    robot.pose();
+    u.lean.value.set(f.px * 0.02 * lean, -f.py * 0.012 * lean);
+    u.push.value = ((1 - smooth(0, 1, f.enter)) * 0.16 - smooth(0, 1, f.leave) * 0.1) * lean;
+    u.grain.value = 1 - smooth(0.2, 0.28, p);
+    u.calm.value = 1 - smooth(0.2, 0.215, p) + smooth(0.285, 0.31, p) * (1 - smooth(0.455, 0.47, p)) + smooth(0.79, 0.81, p);
+    u.dense.value = Math.min(devicePixelRatio, 2);
   }
 }

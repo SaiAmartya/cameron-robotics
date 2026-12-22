@@ -90,11 +90,10 @@ export async function loadPack(url: string, onProgress?: (f: number) => void): P
     data[d + 5] = (rows[s + 5] / 1e3) ** 2.2;
     data[d + 6] = (rows[s + 6] / 1e3) ** 2.2;
     data[d + 7] = rows[s + 7] / 1e3;
-    // 2: metalness, kind, joint, discipline
+    // 2: metalness, kind, joint
     data[d + 8] = rows[s + 8] / 1e3;
     data[d + 9] = rows[s + 9];
     data[d + 10] = rows[s + 10];
-    data[d + 11] = rows[s + 11];
     // 3: middle of the part, how much of it shows
     data[d + 12] = rows[s + 12] / 1e4;
     data[d + 13] = rows[s + 13] / 1e4;
@@ -189,8 +188,6 @@ export type PackUniforms = {
   uX: { value: number };
   /** how far from the middle the parts have arrived, metres (used by the field) */
   uReach: { value: number };
-  uFocus: { value: THREE.Vector2 };
-  uClay: { value: THREE.Color };
   uGlow: { value: number };
   uTint: { value: THREE.Color };
   uTintAmount: { value: number };
@@ -205,7 +202,7 @@ uniform float uScale;
 uniform float uX;
 uniform float uReach;
 varying vec3 vCol;
-varying vec4 vMat;
+varying vec3 vMat;
 varying vec3 vObj;
 varying vec3 vObjN;
 varying float vAO;
@@ -237,8 +234,6 @@ export function packMaterials(pack: Pack, options: { transparent?: boolean } = {
     uScale: { value: pack.scale },
     uX: { value: 0 },
     uReach: { value: 99 },
-    uFocus: { value: new THREE.Vector2(0, 0) },
-    uClay: { value: new THREE.Color("#ffffff") },
     uGlow: { value: 1 },
     uTint: { value: new THREE.Color("#ffffff") },
     uTintAmount: { value: 0 },
@@ -263,7 +258,7 @@ export function packMaterials(pack: Pack, options: { transparent?: boolean } = {
         vec3 facing = max(vec3(int(aPoint.z << 24u) >> 24, int(aPoint.z << 16u) >> 24, int(aPoint.z << 8u) >> 24) / 127., -1.);
         vec3 objectNormal = mat3(joint) * facing;
         vec4 row1 = partRow(part, 1);
-        vCol = row1.rgb; vMat = vec4(row1.a, row2.x, row2.y, row2.w);
+        vCol = row1.rgb; vMat = vec3(row1.a, row2.xy);
         vObj = atRest; vObjN = facing;
         vAO = mix(float(aPoint.z >> 24u) / 255., 1., .8 * partOut(row0.w) * min(1., uX * 4.));`,
       )
@@ -275,8 +270,8 @@ export function packMaterials(pack: Pack, options: { transparent?: boolean } = {
       .replace(
         "#include <common>",
         /* glsl */ `#include <common>
-        uniform vec2 uFocus; uniform vec3 uClay; uniform float uGlow; uniform vec3 uTint; uniform float uTintAmount;
-        varying vec3 vCol; varying vec4 vMat; varying vec3 vObj; varying vec3 vObjN; varying float vAO;
+        uniform float uGlow; uniform vec3 uTint; uniform float uTintAmount;
+        varying vec3 vCol; varying vec3 vMat; varying vec3 vObj; varying vec3 vObjN; varying float vAO;
         float gFade; float gWeave;
         // 2 x 2 twill, 3 mm a tow, faded out where a tow is smaller than a pixel
         float twill(vec2 p, out float fade){
@@ -297,21 +292,17 @@ export function packMaterials(pack: Pack, options: { transparent?: boolean } = {
           gWeave = twill(p, gFade);
           diffuseColor.rgb *= mix(1.4, .4 + 2.1 * gWeave, gFade);
         }
-        // the colour comes in with the work: first what is wired, then what is coded, then everything
-        float turnOf = abs(vMat.w - 2.) < .5 ? 0. : abs(vMat.w - 3.) < .5 ? 1. : 2.;
-        float unfocused = uFocus.y * (1. - smoothstep(turnOf, turnOf + 1., uFocus.x));
-        diffuseColor.rgb = mix(diffuseColor.rgb, uClay, unfocused);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uTint, uTintAmount * (1. - unfocused));`,
+        diffuseColor.rgb = mix(diffuseColor.rgb, uTint, uTintAmount);`,
       )
       .replace(
         "#include <roughnessmap_fragment>",
-        /* glsl */ `float roughnessFactor = mix(vMat.x, .92, unfocused);
-        if (kind == 1) roughnessFactor = mix(roughnessFactor, mix(.34, .52, gWeave), gFade * (1. - unfocused));`,
+        /* glsl */ `float roughnessFactor = vMat.x;
+        if (kind == 1) roughnessFactor = mix(roughnessFactor, mix(.34, .52, gWeave), gFade);`,
       )
-      .replace("#include <metalnessmap_fragment>", /* glsl */ `float metalnessFactor = vMat.y * (1. - unfocused);`)
+      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vMat.y;")
       .replace(
         "#include <emissivemap_fragment>",
-        /* glsl */ `if (kind == 3) totalEmissiveRadiance += vCol * uGlow * (1. - unfocused);`,
+        "if (kind == 3) totalEmissiveRadiance += vCol * uGlow;",
       )
       .replace(
         "#include <aomap_fragment>",

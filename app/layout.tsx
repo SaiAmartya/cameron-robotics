@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow, Barlow_Condensed } from "next/font/google";
 import localFont from "next/font/local";
+import { Analytics } from "@vercel/analytics/next";
 import { site, siteUrl } from "@/content/site";
 import "./globals.css";
 
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {/* without scripts the page stays a plain one; with them it waits for the 3D scenes */}
         <script dangerouslySetInnerHTML={{ __html: "document.documentElement.dataset.stage='loading'" }} />
         {children}
+        <Analytics />
       </body>
     </html>
   );

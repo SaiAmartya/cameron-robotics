@@ -125,12 +125,6 @@ export class Robot {
     const up = 1 - Math.min(1, this.explode * 2.5 + this.lift * 6);
     this.contact.material.uniforms.uStrength.value = up;
   }
-
-  /** 0: a bare white design, 1: wired, 2: coded, 3: built */
-  progress(stage: number, clay: THREE.ColorRepresentation) {
-    this.uniforms.uFocus.value.set(stage, 1);
-    this.uniforms.uClay.value.set(clay);
-  }
 }
 
 const R = new THREE.Matrix4();
