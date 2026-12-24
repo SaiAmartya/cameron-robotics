@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { cut, fetchBytes, fetchJson, type Bytes, type Pack } from "./pack";
+import { asset } from "./asset";
+import models from "./models.json";
+import { arrived, cut, fetchBytes, type Bytes, type Pack } from "./pack";
 
 type Header = {
   /** vertices and indices of all shapes, and how many copies are placed; the first `near` can be seen from outside */
@@ -23,8 +25,9 @@ const breathe = () => new Promise<void>((done) => setTimeout(done));
  * The same assembly with six times the triangles, for pictures at rest. The file holds every
  * shape once and where its copies go; they are put in place here, a few milliseconds at a time.
  */
-export async function loadFine(pack: Pack, url: string) {
-  const [head, body] = await Promise.all([fetchJson<Header>(`${url}.json`), fetchBytes(`${url}.binz`), MeshoptDecoder.ready]);
+export async function loadFine(pack: Pack) {
+  const head = models.robot.fine as unknown as Header;
+  const [body] = await Promise.all([fetchBytes(asset("/3d/robot-fine.binz")), pack.want(pack.levels.length - 1), MeshoptDecoder.ready]);
   const part = (at: Bytes) => body.slice(at[0], at[0] + at[1]).buffer;
   const from = new Uint8Array(head.nv * 12);
   MeshoptDecoder.decodeVertexBuffer(from, head.nv, 12, cut(body, head.v));
@@ -40,12 +43,17 @@ export async function loadFine(pack: Pack, url: string) {
   // the coarse copy for shadows comes along, since a mesh has one set of vertices
   const old = pack.geometry;
   const oldPoints = old.attributes.aPoint.array as Uint32Array;
-  const [farAt, farCount] = pack.runs.far;
-  const far = (old.index!.array as Uint32Array).subarray(farAt, farAt + farCount);
-  const farVertices = far.reduce((a, b) => Math.max(a, b), 0) + 1;
+  const [farAt, farCount] = pack.levels[pack.have].cast;
+  const far = (old.index!.array as Uint32Array).slice(farAt, farAt + farCount);
+  const moved = new Int32Array(oldPoints.length / 3).fill(-1);
+  const kept: number[] = [];
+  far.forEach((v, i) => {
+    if (moved[v] < 0) moved[v] = kept.push(v) - 1;
+    far[i] = moved[v];
+  });
 
   const [, vertices, near, all] = head.total;
-  const points = new Uint32Array((vertices + farVertices) * 3);
+  const points = new Uint32Array((vertices + kept.length) * 3);
   const index = new Uint32Array(all + farCount);
   let v = 0;
   let n = 0;
@@ -82,7 +90,7 @@ export async function loadFine(pack: Pack, url: string) {
       since = performance.now();
     }
   }
-  points.set(oldPoints.subarray(0, farVertices * 3), vertices * 3);
+  kept.forEach((v, i) => points.set(oldPoints.subarray(v * 3, v * 3 + 3), (vertices + i) * 3));
   for (let j = 0; j < farCount; j++) index[all + j] = far[j] + vertices;
 
   const geometry = new THREE.BufferGeometry();
@@ -90,7 +98,8 @@ export async function loadFine(pack: Pack, url: string) {
   for (const name of ["position", "normal"]) geometry.setAttribute(name, old.attributes[name]);
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
   geometry.boundingSphere = old.boundingSphere;
-  pack.fine = { geometry, runs: { outside: near, all, far: [all, farCount] } };
+  pack.fine = { geometry, level: { err: 0, out: [0, near], in: [near, all - near], cast: [all, farCount] } };
+  arrived.count++;
 }
 
 const whole = (x: number) => (x < 0 ? 0 : x > 65535 ? 65535 : Math.round(x));

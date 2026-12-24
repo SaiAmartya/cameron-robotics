@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { floorUnderSky } from "./sky";
+import { again, asset } from "./asset";
+import { floorUnderSky, SKY } from "./sky";
 
 /** What every world gets told once a frame. */
 export type Frame = {
@@ -66,6 +67,8 @@ export type Shot = {
 };
 
 const V = new THREE.Vector3();
+const D = new THREE.Vector3();
+const SIZE = new THREE.Vector2();
 
 export function aim(camera: THREE.PerspectiveCamera, shot: Shot, f: Pick<Frame, "width" | "height" | "aspect">) {
   const fov = shot.fov ?? 26;
@@ -165,7 +168,7 @@ export class Studio {
     this.scene.add(this.fill);
 
     this.floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(30, 30),
+      new THREE.PlaneGeometry(1, 1),
       floorUnderSky(new THREE.ShadowMaterial({ color: palette.shadow, opacity: palette.shadowOpacity ?? 0.4, depthWrite: false })),
     );
     this.floor.receiveShadow = true;
@@ -174,15 +177,27 @@ export class Studio {
 
     // the shadows are only drawn again when something has moved
     this.sun.shadow.autoUpdate = false;
-    this.scene.onBeforeRender = () => {
-      const now = this.outline();
+    this.scene.onBeforeRender = (renderer, _scene, camera) => {
+      const now = this.outline(camera, renderer.getDrawingBufferSize(SIZE).y);
       if (now !== this.cast) this.sun.shadow.needsUpdate = true;
       this.cast = now;
+      this.spread(area);
     };
   }
 
+  /** the floor only shows shadows: live, it is no larger than the place where the sun's can fall */
+  private spread(area: number) {
+    const { sun, floor } = this;
+    const up = D.subVectors(sun.position, sun.target.position).normalize().z;
+    const size = SKY.uSky.value ? 30 : Math.min(30, (2 * Math.SQRT2 * area) / up);
+    if (floor.scale.x === size) return;
+    floor.scale.set(size, size, 1);
+    floor.position.set(sun.target.position.x, sun.target.position.y, 0);
+    floor.updateMatrixWorld();
+  }
+
   /** a number that changes when anything that casts a shadow does */
-  private outline() {
+  private outline(camera: THREE.Camera, height: number) {
     let h = 7;
     const take = (list: ArrayLike<number>) => {
       for (let i = 0; i < list.length; i++) {
@@ -192,7 +207,10 @@ export class Studio {
     };
     take(this.sun.matrixWorld.elements);
     this.scene.traverseVisible((o) => {
+      const look = o.userData.look as ((camera: THREE.Camera, height: number) => number) | undefined;
+      const detail = look?.(camera, height) ?? 0;
       if (!o.castShadow || !(o instanceof THREE.Mesh)) return;
+      take([detail]);
       take(o.matrixWorld.elements);
       if (o instanceof THREE.InstancedMesh) take([o.instanceMatrix.version, o.count]);
       const stir = o.userData.stir as (() => ArrayLike<number>[]) | undefined;
@@ -204,52 +222,125 @@ export class Studio {
   resize(aspect: number) {
     this.paint.uniforms.uAspect.value = aspect;
   }
+
+  /** gets the shaders of this scene ready while the page goes on: three does it for what is seen, but not for shadows */
+  async compile(renderer: THREE.WebGLRenderer) {
+    const { scene, camera } = this;
+    const casters: THREE.Mesh[] = [];
+    scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !o.castShadow || Array.isArray(o.material)) return;
+      const { side, map = null } = o.material as THREE.MeshStandardMaterial;
+      const material = (o.customDepthMaterial ?? new THREE.MeshDepthMaterial()) as THREE.MeshDepthMaterial;
+      material.side = BEHIND[side];
+      material.map = map;
+      casters.push(Object.create(o, { material: { value: material } }) as THREE.Mesh);
+    });
+    const shadows = { traverse: (job: (o: THREE.Object3D) => void) => casters.forEach(job), traverseVisible() {} } as unknown as THREE.Object3D;
+    const seen = renderer.compileAsync(scene, camera);
+    renderer.setRenderTarget(DARK);
+    const cast = renderer.compileAsync(shadows, camera, scene);
+    renderer.setRenderTarget(null);
+    await Promise.all([seen, cast]);
+    // the first drawing asks about each of them, and the page would stand still until all earlier drawing is done: so let it get done
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    for (let i = 0; done && i < 80 && gl.getSyncParameter(done, gl.SYNC_STATUS) === gl.UNSIGNALED; i++) await new Promise((r) => setTimeout(r, 10));
+    gl.deleteSync(done);
+  }
+}
+
+/** the sides that shadows are drawn from */
+const BEHIND = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide } as const;
+/** a stand-in for the shadow map: shaders differ with what they draw into */
+const DARK = new THREE.WebGLRenderTarget(1, 1);
+
+/** what three's filter for reflections keeps to itself */
+type Filter = THREE.PMREMGenerator & {
+  _allocateTarget(): THREE.WebGLCubeRenderTarget;
+  _cubeMapGenerator: { render(target: THREE.WebGLCubeRenderTarget, lod: number, material: THREE.ShaderMaterial): void };
+};
+type Room = { filter: Filter; mixer: THREE.ShaderMaterial };
+const rooms = new WeakMap<THREE.WebGLRenderer, Room>();
+
+/** the filter's shaders work on three channels: this makes it four */
+const four = (shader: string) => {
+  const s = shader
+    .replace(/\.rgb/g, "")
+    .replace(/vec3 (prefilteredColor|accumColor)\b/g, "vec4 $1")
+    .replace(/(prefilteredColor|accumColor) = vec3\(/g, "$1 = vec4(")
+    .replace(/gl_FragColor = vec4\( (.+), 1\.0 \);/g, "gl_FragColor = $1;");
+  if (!/gl_FragColor = (prefiltered|accum)Color/.test(s)) throw new Error("three has changed its filter for reflections");
+  return s;
+};
+
+/**
+ * Filtering light for reflections is the heaviest thing on the page. Light adds up, so all scenes share one filtering of the same
+ * studio, with its walls, floor, lamps and rim lamp each in a channel of their own; a scene mixes the four in its colours.
+ */
+function room(renderer: THREE.WebGLRenderer): Room {
+  const filter = new THREE.PMREMGenerator(renderer) as Filter;
+  for (const name of ["_blurMaterial", "_ggxMaterial", "_integrationMaterial"]) {
+    let material: THREE.ShaderMaterial | null = null;
+    Object.defineProperty(filter, name, {
+      get: () => material,
+      set(m: THREE.ShaderMaterial | null) {
+        if (m) m.fragmentShader = four(m.fragmentShader);
+        material = m;
+      },
+    });
+  }
+  const scene = new THREE.Scene();
+  const put = (g: THREE.BufferGeometry, side: THREE.Side, light: string) => {
+    const vertexShader = "varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }";
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side, vertexShader, fragmentShader: `varying vec3 p; void main(){ float s = smoothstep(-.25, .5, p.z); gl_FragColor = ${light}; }` }));
+    scene.add(m);
+    return m;
+  };
+  put(new THREE.SphereGeometry(10, 32, 16), THREE.BackSide, "vec4(s, 1. - s, 0, 0)");
+  [
+    [0, 0, 8, 7, 5, "0, 0, 9, 0"],
+    [-7, 3, 4, 2.2, 6, "0, 0, 7, 0"],
+    [7, -2, 3.5, 2, 6, "0, 0, 6, 0"],
+    [2, -8, 3, 6, 1.6, "0, 0, 4, 0"],
+    [-3, 8, 2.5, 5, 1.2, "0, 0, 0, 1"],
+  ].forEach(([x, y, z, w, h, light]) => {
+    const m = put(new THREE.PlaneGeometry(+w, +h), THREE.DoubleSide, `vec4(${light})`);
+    m.position.set(+x, +y, +z);
+    m.up.set(0, 0, 1);
+    m.lookAt(0, 0, 0);
+  });
+  const mixer = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    blending: THREE.NoBlending,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: { parts: { value: filter.fromScene(scene, 0.02, 0.1, 30, { size: 512 }).texture }, lod: { value: 0 }, colors: { value: [0, 1, 2, 3].map(() => new THREE.Color()) } },
+    vertexShader: THREE.ShaderChunk.cube_vert,
+    fragmentShader:
+      "varying vec3 vWorldDirection; uniform samplerCube parts; uniform float lod; uniform vec3 colors[4]; void main(){ vec4 c = textureLod(parts, vWorldDirection, lod); gl_FragColor = vec4(c.r * colors[0] + c.g * colors[1] + c.b * colors[2] + c.a * colors[3], 1.); }",
+  });
+  return { filter, mixer };
 }
 
 /** Softboxes in a room painted like the world, so that metal and carbon pick up its colour. */
 export function studioLight(
   renderer: THREE.WebGLRenderer,
-  room: { wall: string; floor: string; wallLevel?: number; key?: number; rim?: string; rimLevel?: number },
+  paint: { wall: string; floor: string; wallLevel?: number; key?: number; rim?: string; rimLevel?: number },
 ) {
-  const scene = new THREE.Scene();
-  const wall = new THREE.Color(room.wall).multiplyScalar(room.wallLevel ?? 0.8);
-  const floor = new THREE.Color(room.floor).multiplyScalar(room.wallLevel ?? 0.8);
-  const shell = new THREE.Mesh(
-    new THREE.SphereGeometry(10, 32, 16),
-    new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      uniforms: { a: { value: wall }, b: { value: floor } },
-      vertexShader: "varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-      fragmentShader: "varying vec3 p; uniform vec3 a, b; void main(){ gl_FragColor = vec4(mix(b, a, smoothstep(-.25, .5, p.z)), 1.); }",
-    }),
-  );
-  scene.add(shell);
-  const box = (x: number, y: number, z: number, w: number, h: number, level: number, color = "#ffffff") => {
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, h),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(level), side: THREE.DoubleSide }),
-    );
-    m.position.set(x, y, z);
-    m.up.set(0, 0, 1);
-    m.lookAt(0, 0, 0);
-    scene.add(m);
-  };
-  const key = room.key ?? 1;
-  box(0, 0, 8, 7, 5, 9 * key);
-  box(-7, 3, 4, 2.2, 6, 7 * key);
-  box(7, -2, 3.5, 2, 6, 6 * key);
-  box(2, -8, 3, 6, 1.6, 4 * key);
-  box(-3, 8, 2.5, 5, 1.2, (room.rimLevel ?? 5) * key, room.rim ?? "#ffffff");
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const target = pmrem.fromScene(scene, 0.02, 0.1, 30, { size: 512 });
-  pmrem.dispose();
-  scene.traverse((o) => {
-    if (o instanceof THREE.Mesh) {
-      o.geometry.dispose();
-      (o.material as THREE.Material).dispose();
-    }
+  const { filter, mixer } = rooms.get(renderer) ?? rooms.set(renderer, room(renderer)).get(renderer)!;
+  const { wallLevel = 0.8, key = 1, rimLevel = 5 } = paint;
+  const [wall, floor, lamps, rim] = mixer.uniforms.colors.value as THREE.Color[];
+  wall.set(paint.wall).multiplyScalar(wallLevel);
+  floor.set(paint.floor).multiplyScalar(wallLevel);
+  lamps.setScalar(key);
+  rim.set(paint.rim ?? "#ffffff").multiplyScalar(rimLevel * key);
+  const light = filter._allocateTarget();
+  light.texture.mipmaps.forEach((_, lod) => {
+    mixer.uniforms.lod.value = lod;
+    filter._cubeMapGenerator.render(light, lod, mixer);
   });
-  return target.texture;
+  return light.texture;
 }
 
 /** a window lower than this is a phone held sideways */
@@ -276,4 +367,18 @@ const Q = new THREE.Vector3();
 export function onScreen(p: THREE.Vector3, camera: THREE.PerspectiveCamera): [number, number, number] {
   Q.copy(p).project(camera);
   return [Q.x, Q.y, Q.z];
+}
+
+/** a picture for a scene that would stay empty without it: it is asked for until it comes */
+export function picture(path: Parameters<typeof asset>[0], done?: (t: THREE.Texture) => void) {
+  const t = new THREE.Texture<HTMLImageElement>();
+  again(() => new THREE.ImageLoader().loadAsync(asset(path)), 100).then(
+    (image) => {
+      t.image = image;
+      t.needsUpdate = true;
+      done?.(t);
+    },
+    () => {},
+  );
+  return t;
 }

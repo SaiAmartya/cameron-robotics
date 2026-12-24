@@ -1,14 +1,13 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore } from "react";
-import { contact, levels, packageFile } from "@/content/site";
+import { contact, levels, packageFile, places } from "@/content/site";
 import { NOTHING, tryOn } from "./stage/sponsor-store";
 
 export default function Sponsor() {
   const now = useSyncExternalStore(tryOn.subscribe, tryOn.get, () => NOTHING);
   const [note, setNote] = useState("");
   const file = useRef<HTMLInputElement>(null);
-  const level = levels.find((l) => l.id === now.level)!;
 
   const read = (f: File | undefined) => {
     if (!f) return;
@@ -25,61 +24,85 @@ export default function Sponsor() {
     image.src = url;
   };
 
+  const chosen = (id: string) => (id === now.level ? "" : undefined);
+
   return (
-    <div className="copy sponsor" data-solid>
-      <h2>Your logo here</h2>
-      <p>Help fund our first FTC season, and your logo rides on the robot.</p>
-      <div className="fitting">
-        <input
-          type="text"
-          aria-label="Your company's name"
-          placeholder="Your company"
-          maxLength={48}
-          autoComplete="organization"
-          value={now.name}
-          onChange={(e) => tryOn.set({ name: e.target.value, image: null })}
-        />
-        <button type="button" className="button quiet" onClick={() => file.current?.click()}>
-          Use a logo
-        </button>
-        <input
-          ref={file}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(e) => {
-            read(e.target.files?.[0]);
-            e.target.value = "";
-          }}
-        />
+    <>
+      <div className="copy sponsor" data-solid>
+        <h2>Become a Sponsor</h2>
+        <p>Help fund our first FTC season. Parts, tools and services count the same as cash.</p>
+        <table>
+          <caption className="sr">What each sponsorship level gets</caption>
+          <thead>
+            <tr>
+              <td />
+              {levels.map((l) => (
+                <th key={l.id} scope="col" data-level={l.id} data-on={chosen(l.id)}>
+                  <label>
+                    <input type="radio" name="level" className="sr" checked={l.id === now.level} onChange={() => tryOn.set({ level: l.id })} />
+                    <b>{l.name}</b>
+                    <span>{l.value}</span>
+                  </label>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {places.map((place, i) => (
+              <tr key={place}>
+                <th scope="row">{place}</th>
+                {levels.map((l) => (
+                  <td key={l.id} data-on={chosen(l.id)} onClick={() => tryOn.set({ level: l.id })}>
+                    {l.gets[i]}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="go">
+          <a className="button quiet" href={`mailto:${contact.email}?subject=${encodeURIComponent("Sponsoring Cameron Robotics")}`}>
+            Email us
+          </a>
+          <a className="button" href={packageFile} target="_blank">
+            Sponsorship package (PDF)
+          </a>
+        </p>
       </div>
-      <p className="fine" role="status">
-        {note || "Just a preview. Nothing is uploaded."}
-      </p>
-      <fieldset>
-        <legend className="sr">Sponsorship level</legend>
-        {levels.map((l) => (
-          <label key={l.id} data-level={l.id}>
-            <input type="radio" name="level" className="sr" checked={l.id === now.level} onChange={() => tryOn.set({ level: l.id })} />
-            <b>{l.name}</b>
-            <span>{l.value}</span>
-          </label>
-        ))}
-      </fieldset>
-      <p className="gets" aria-live="polite">
-        {level.gets}
-      </p>
-      <p>Parts, tools, materials and services count the same as cash.</p>
-      <p className="go">
-        <a className="button quiet" href={`mailto:${contact.email}?subject=${encodeURIComponent(`Sponsoring Cameron Robotics (${level.name})`)}`}>
-          Email us
-        </a>
-        <a className="button" href={packageFile} target="_blank">
-          Sponsorship package (PDF)
-        </a>
-      </p>
-      <Address />
-    </div>
+      <div className="fitting" data-solid>
+        <label htmlFor="company">See your logo on the robot</label>
+        <div>
+          <input
+            id="company"
+            type="text"
+            placeholder="Try your company name"
+            maxLength={48}
+            autoComplete="organization"
+            value={now.name}
+            onChange={(e) => {
+              tryOn.set({ name: e.target.value, image: null });
+              setNote("");
+            }}
+          />
+          <button type="button" className="button quiet" onClick={() => file.current?.click()}>
+            Use a logo
+          </button>
+          <input
+            ref={file}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              read(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+        </div>
+        <p className="fine" role="status" data-wrong={note ? "" : undefined}>
+          {note || "Just a preview. Nothing is uploaded."}
+        </p>
+      </div>
+    </>
   );
 }
 

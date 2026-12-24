@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { refine } from "./fine";
 import type { Studio } from "./look";
+import { rest } from "./pack";
 import { lightFrom, underIt } from "./sky";
 
 const SAMPLES = 96;
@@ -27,6 +28,8 @@ export class Develop {
   private size = new THREE.Vector2();
   /** how much of the finished picture still lies over the live one after a touch */
   private left = 0;
+  /** the picture to fade from is there already */
+  private kept = false;
 
   constructor(private renderer: THREE.WebGLRenderer) {
     this.sum = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
@@ -65,11 +68,14 @@ export class Develop {
   step(studio: Studio, draw: () => void, sharpen: () => void) {
     const r = this.renderer;
     if (!this.count) {
-      // keep the last live picture to fade from, before the canvas gets its full resolution
-      draw();
-      this.fit(this.live);
-      r.copyFramebufferToTexture(this.live);
-      sharpen();
+      if (!this.kept) {
+        // keep the last live picture to fade from, before the canvas gets its full resolution
+        draw();
+        this.fit(this.live);
+        r.copyFramebufferToTexture(this.live);
+        sharpen();
+      }
+      this.kept = false;
       this.fit(this.one);
       this.sum.setSize(this.size.x, this.size.y);
       const before = r.getClearColor(C).clone();
@@ -81,12 +87,14 @@ export class Develop {
       r.setClearColor(before, alpha);
     }
     const n = ++this.count;
+    rest.on = true;
     lightFrom(r, studio, n);
     const back = disturb(studio, n, this.size);
     const light = refine(studio.scene);
     underIt(studio.camera, draw);
     light();
     back();
+    rest.on = false;
     r.copyFramebufferToTexture(this.one);
     this.paint(this.add, this.sum);
     this.show.uniforms.mixed.value = THREE.MathUtils.smoothstep(n, HIDDEN, SHOWN);
@@ -95,8 +103,19 @@ export class Develop {
     this.left = n > SHOWN ? 1 : 0;
   }
 
+  /** a finer model has arrived: the same once more, from what shows now */
+  again() {
+    if (!this.count) return;
+    this.paint(this.show, null);
+    this.fit(this.live);
+    this.renderer.copyFramebufferToTexture(this.live);
+    this.kept = true;
+    this.count = 0;
+  }
+
   /** somebody touched something: the live picture takes over within a few frames */
   wake(cut: boolean) {
+    this.kept = false;
     this.count = 0;
     if (cut) this.left = 0;
   }

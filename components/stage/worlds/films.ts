@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { aim, mix, SHORT, smooth, Studio, studioLight, type Frame, type World } from "../look";
+import { aim, mix, picture, SHORT, smooth, Studio, studioLight, type Frame, type World } from "../look";
+import { asset } from "../asset";
 import type { Pack } from "../pack";
 import { Robot } from "../robot";
 
@@ -21,7 +22,7 @@ const CORNER = new THREE.Vector3();
 export class Films implements World {
   readonly studio: Studio;
   private robot?: Robot;
-  private screens: { group: THREE.Group; face: THREE.MeshBasicMaterial; back: THREE.MeshBasicMaterial; poster?: THREE.Texture; film?: THREE.VideoTexture; video?: HTMLVideoElement }[] = [];
+  private screens: { group: THREE.Group; face: THREE.MeshBasicMaterial; back: THREE.MeshBasicMaterial; next?: THREE.Texture; poster?: THREE.Texture; film?: THREE.VideoTexture; video?: HTMLVideoElement }[] = [];
   private active = -1;
   /** where each film stands on the screen (-1 to 1), and how much of a turn it has */
   readonly frames: { left: number; right: number; foot: number; near: number }[] = [];
@@ -35,7 +36,7 @@ export class Films implements World {
   private comb: THREE.LineSegments;
 
   constructor(
-    renderer: THREE.WebGLRenderer,
+    private renderer: THREE.WebGLRenderer,
     private names: string[],
   ) {
     const s = (this.studio = new Studio(
@@ -72,22 +73,35 @@ export class Films implements World {
     this.robot = new Robot(robot);
     this.robot.contact.material.uniforms.uColor.value.set("#000000");
     this.studio.scene.add(this.robot.root);
-    const loader = new THREE.TextureLoader();
     this.names.forEach((n, i) =>
-      loader.load(`/films/${n}.webp`, (t) => {
+      picture(`/films/${n}.webp`, (t) => {
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = 4;
         this.screens[i].poster = t;
-        this.show(i, t);
+        void this.show(i, t);
       }),
     );
   }
 
-  private show(i: number, t: THREE.Texture) {
-    for (const m of [this.screens[i].face, this.screens[i].back]) {
-      m.map = t;
-      m.needsUpdate = true;
+  /** changes the picture on a screen and in the floor, once the shaders for it are ready: a twin that nobody sees gets them made */
+  private async show(i: number, t: THREE.Texture) {
+    const s = this.screens[i];
+    s.next = t;
+    const twin = s.group.clone();
+    for (const m of twin.children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]) {
+      m.material = m.material.clone();
+      m.material.map = t;
     }
+    // counted as loading, so that the scene is drawn again when it is done
+    THREE.DefaultLoadingManager.itemStart(t.uuid);
+    await this.renderer.compileAsync(twin, this.studio.camera, this.studio.scene);
+    if (s.next === t) {
+      for (const m of [s.face, s.back]) {
+        m.map = t;
+        m.needsUpdate = true;
+      }
+    }
+    THREE.DefaultLoadingManager.itemEnd(t.uuid);
   }
 
   /** only the film in front plays, and only while the garage is open: a small copy without sound */
@@ -98,20 +112,20 @@ export class Films implements World {
         const v = document.createElement("video");
         v.muted = v.loop = v.playsInline = true;
         v.preload = "auto";
-        v.src = `/films/${this.names[i]}-loop.mp4`;
+        v.src = asset(`/films/${this.names[i]}-loop.mp4`);
         s.video = v;
         v.addEventListener("playing", () => {
           if (!s.film) {
             s.film = new THREE.VideoTexture(v);
             s.film.colorSpace = THREE.SRGBColorSpace;
           }
-          this.show(i, s.film);
+          void this.show(i, s.film);
         });
       }
       if (want && s.video?.paused) void s.video.play().catch(() => {});
       if (!want && s.video && !s.video.paused) {
         s.video.pause();
-        if (s.poster) this.show(i, s.poster);
+        if (s.poster) void this.show(i, s.poster);
       }
     });
   }
@@ -154,7 +168,7 @@ export class Films implements World {
       const x = wide ? (i - last / 2) * pitch : (i - at) * SLIDE;
       s.group.position.set(x, wide ? -0.1 * near : 0, 0);
       s.group.rotation.z = wide ? (last / 2 - i) * 0.2 * (1 - near) : (at - i) * 0.5;
-      const level = s.face.map ? mix(0.42, 1, near) : 0.09;
+      const level = s.face.map ? mix(0.42, 1, near) : 0.015;
       s.face.color.setScalar(level);
       s.back.color.setScalar(level);
     });

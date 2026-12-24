@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { films } from "@/content/site";
+import { asset } from "./stage/asset";
 
 export default function Films() {
   const [open, setOpen] = useState<number | null>(null);
@@ -63,7 +64,7 @@ export default function Films() {
       >
         {film && (
           <>
-            <video key={film.id} src={`/films/${film.id}.mp4`} poster={`/films/${film.id}.webp`} controls playsInline loop />
+            <video key={film.id} src={asset(`/films/${film.id}.mp4`)} poster={asset(`/films/${film.id}.webp`)} controls playsInline loop />
             <div className="player-bar">
               <h3>{film.title}</h3>
               <button type="button" className="button quiet" onClick={next}>

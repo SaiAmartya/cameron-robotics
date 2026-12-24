@@ -1,19 +1,11 @@
 import * as THREE from "three";
 import { Develop } from "./develop";
-import { loadFine } from "./fine";
 import { clamp, SHORT, type Frame, type World } from "./look";
-import { loadPack } from "./pack";
-import { Aim } from "./worlds/aim";
-import { Award } from "./worlds/award";
-import { Club } from "./worlds/club";
-import { Films } from "./worlds/films";
-import { Match } from "./worlds/match";
-import { Parts } from "./worlds/parts";
-import { Sponsor } from "./worlds/sponsor";
+import { arrived, loadPack, type Name, type Pack } from "./pack";
 import { Title } from "./worlds/title";
 import { drive } from "./drive-store";
 import { tryOn } from "./sponsor-store";
-import { films, plates } from "@/content/site";
+import { plates } from "@/content/site";
 
 type Slot = {
   world: World | null;
@@ -33,21 +25,11 @@ const FINE = 6.5e6;
 const CALM = 1.3;
 const ASLEEP = 90;
 
-type Worlds = { title: Title; parts: Parts; aim: Aim; match: Match; award: Award; films: Films; club: Club; sponsor: Sponsor; join: Title };
-
-const MAKE: { [K in keyof Worlds]: (r: THREE.WebGLRenderer) => Worlds[K] } = {
-  title: (r) => new Title(r, { wide: ["CAMERON", "ROBOTICS"], tall: ["CAM", "ERON", "ROBO", "TICS"] }),
-  parts: (r) => new Parts(r),
-  aim: (r) => new Aim(r),
-  match: (r) => new Match(r),
-  award: (r) => new Award(r),
-  films: (r) => new Films(r, films.map((f) => f.id)),
-  club: () => new Club(),
-  sponsor: (r) => new Sponsor(r),
-  join: (r) => new Title(r, { wide: ["BUILD", "WITH US"], tall: ["BUILD", "WITH US"], closing: true }),
-};
+type Later = typeof import("./worlds/later");
+type Worlds = { [K in keyof Later["make"]]?: ReturnType<Later["make"][K]> } & { title: Title; join?: Title };
 /** as they come up on the page */
-const ORDER = ["award", "club", "aim", "match", "parts", "films", "sponsor", "join"] as const;
+const ORDER = ["title", "award", "club", "aim", "match", "parts", "films", "sponsor", "join"] as const;
+type Scene = (typeof ORDER)[number];
 
 /**
  * One canvas behind the whole page. Every <section data-world> owns a stretch of the
@@ -86,7 +68,19 @@ export class Stage {
   /** the pixels and the time per frame before a row of cuts, and how long to leave it after cuts that did not help */
   private tried: { ratio: number; ms: number } | null = null;
   private hold = 0;
-  private settled = false;
+  /** how many scenes are being fetched, and one more until the first stands */
+  private busy = 1;
+  /** the page's scenes from the second on, once their code is here */
+  private later: Later | null = null;
+  private lite = false;
+  private packs = new Map<Name, Promise<Pack>>();
+  private stocked = new Set<Scene>(["title"]);
+  /** the scene that shows, and whether somebody has begun to look around */
+  private place = -1;
+  private moved = false;
+  private nearing = 0;
+  /** what had arrived when the picture was made */
+  private seen = 0;
   /** the worlds' own time, which runs out when nobody touches anything */
   private clock = 0;
   private pace = 1;
@@ -103,7 +97,8 @@ export class Stage {
   constructor(
     private canvas: HTMLCanvasElement,
     private page: HTMLElement,
-    private report: (progress: number) => void,
+    /** the first scene stands */
+    private report: () => void,
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: "high-performance" });
     const r = this.renderer;
@@ -181,67 +176,114 @@ export class Stage {
     return Math.min(devicePixelRatio, this.coarse ? 1.75 : 2);
   }
 
-  /** build the worlds, show the first as soon as its models are here, then fetch the rest */
+  /** the lettering first, the robot as soon as it is here, then what comes next on the page */
   async start(lite: boolean) {
     const r = this.renderer;
+    const { signal } = this.listeners;
+    this.lite = lite;
+    const models = Promise.all([this.pack("robot"), this.pack("pollen")]);
+    models.catch(() => {});
     this.build();
     this.measure();
     this.raf = requestAnimationFrame(this.frame);
     const { title } = this.worlds;
-    const [robot, pollen] = await Promise.all([
-      loadPack(lite ? "/3d/robot-lite" : "/3d/robot", (f) => this.report(f * 0.95)),
-      loadPack("/3d/pollen"),
-    ]);
-    const { signal } = this.listeners;
+    await title.studio.compile(r);
+    if (signal.aborted) return;
+    title.ready = true;
+    if (this.place <= 0) this.report();
+    this.later = await import("./worlds/later");
+    if (signal.aborted) return;
+    // who is further down sees that scene at once, and its models as they come
+    this.near();
+    this.report();
+    const [robot, pollen] = await models;
     if (signal.aborted) return;
     title.attach(robot, pollen);
-    await r.compileAsync(title.studio.scene, title.studio.camera);
+    await title.studio.compile(r);
     if (signal.aborted) return;
-    this.report(1);
-    title.ready = true;
-
-    // the rest, one at a time so that the first scene keeps moving
+    title.landed = true;
+    this.touch();
+    if (!lite && roomy()) robot.polish = once(() => this.later!.loadFine(robot).catch(() => {}));
+    // nothing else until it has landed
+    if (this.place <= 0) await new Promise((done) => setTimeout(done, 900));
+    if (signal.aborted) return;
+    this.busy--;
+    this.near();
     for (const name of ORDER) {
-      await new Promise((done) => setTimeout(done, 30));
+      await idle();
       if (signal.aborted) return;
       this.add(name);
+      if (name === "club") this.near();
     }
-    const { parts, aim, match, award, films: garage, club, sponsor, join } = this.worlds;
-    parts.attach(robot, pollen, plates.map((c) => c.at));
-    garage.attach(robot);
-    sponsor.attach(robot);
-    join.attach(robot, pollen);
-    this.touch();
-    // a model that does not come leaves its own scene without it, not the page without scenes
-    const go = async (job: () => Promise<void>) => {
+  }
+
+  /** a model, fetched once; one that did not come may be asked for again */
+  private pack(name: Name) {
+    let job = this.packs.get(name);
+    if (!job) {
+      this.packs.set(name, (job = loadPack(name, name === "robot" && this.lite ? 1 : undefined)));
+      job.catch(() => this.packs.delete(name));
+    }
+    return job;
+  }
+
+  /** another scene shows: what it needs comes first, and what is only fetched for who is about to see it */
+  private near() {
+    const close = (scene: Scene) => Math.abs(ORDER.indexOf(scene) - this.place) <= 1;
+    this.worlds.club?.keep(close("club"), this.still);
+    if (close("parts"))
+      void this.pack("robot")
+        .then((robot) => robot.open())
+        .catch(() => {});
+    if (this.later && this.place > 0) void this.supply(ORDER[this.place]);
+    this.stock();
+  }
+
+  /** fetches the scene that shows and the next; and, once somebody looks around, the light parts of all others */
+  private stock() {
+    if (!this.later || this.busy || this.listeners.signal.aborted) return;
+    const { place } = this;
+    const after = ORDER.slice(place, this.moved ? undefined : place + 2);
+    const before = this.moved ? ORDER.slice(0, place).reverse() : [];
+    const next = [...after, ...before].find((scene) => !this.stocked.has(scene));
+    if (next) void this.supply(next);
+  }
+
+  /** builds a scene and gives it its models; without them it stays as it is, and the page with it */
+  private async supply(name: Scene) {
+    if (this.stocked.has(name)) return;
+    this.stocked.add(name);
+    this.add(name);
+    this.busy++;
+    const { signal } = this.listeners;
+    const w = this.worlds;
+    const pack = (n: Name) => this.pack(n);
+    try {
+      if (name === "award") w.award!.attach(await pack("swerve"));
+      if (name === "aim" || name === "match") {
+        const models = await Promise.all((["robot", "field", "field-glass", "pollen", "nectar"] as const).map(pack));
+        if (!signal.aborted) w[name]!.attach(...(models as [Pack, Pack, Pack, Pack, Pack]));
+      }
+      if (name === "parts") w.parts!.attach(await pack("robot"), await pack("pollen"), plates.map((c) => c.at));
+      if (name === "films") w.films!.attach(await pack("robot"));
+      if (name === "sponsor") w.sponsor!.attach(await pack("robot"));
+      if (name === "join") {
+        w.join!.attach(await pack("robot"), await pack("pollen"));
+        w.join!.landed = true;
+      }
+      const { studio } = w[name]!;
+      if (!signal.aborted) await studio.compile(this.renderer);
+    } catch (error) {
       if (signal.aborted) return;
-      await job().catch((error) => signal.aborted || console.warn(error));
+      console.warn(error);
+      if (name === "match") w.match!.missing();
+      // another try when somebody comes by again
+      setTimeout(() => this.stocked.delete(name), 10_000);
+    } finally {
+      this.busy--;
       this.touch();
-    };
-    const compile = async (...worlds: World[]) => {
-      this.touch();
-      for (const w of worlds) if (!signal.aborted) await r.compileAsync(w.studio.scene, w.studio.camera);
-    };
-    await go(async () => {
-      const swerve = await loadPack("/3d/swerve");
-      if (!signal.aborted) award.attach(swerve);
-    });
-    await go(() => compile(award, club));
-    await go(async () => {
-      const [field, glass, nectar] = await Promise.all([loadPack("/3d/field"), loadPack("/3d/field-glass"), loadPack("/3d/nectar")]);
-      if (signal.aborted) return;
-      aim.attach(robot, field, glass, pollen, nectar);
-      match.attach(robot, field, glass, pollen, nectar);
-      await compile(aim, match);
-    });
-    if (!match.ready && !signal.aborted) match.missing();
-    await go(() => robot.fill());
-    if (signal.aborted) return;
-    club.load(this.still);
-    await go(() => compile(parts, garage, sponsor, join));
-    if (signal.aborted) return;
-    this.settled = true;
-    if (!lite && roomy()) await loadFine(robot, "/3d/robot-fine").catch(() => {});
+      this.stock();
+    }
   }
 
   private touch() {
@@ -275,17 +317,24 @@ export class Stage {
     }));
   }
 
-  private add<K extends keyof Worlds>(name: K) {
-    const world = (this.worlds[name] = MAKE[name](this.renderer));
-    for (const s of this.slots) if (s.section.dataset.world === name) s.world = world;
+  private add(name: Scene) {
+    const { worlds } = this;
+    if (worlds[name]) return;
+    if (name === "title") worlds.title = new Title(this.renderer, { wide: ["CAMERON", "ROBOTICS"], tall: ["CAM", "ERON", "ROBO", "TICS"] });
+    else if (name === "join") {
+      worlds.join = new Title(this.renderer, { wide: ["BUILD", "WITH US"], tall: ["BUILD", "WITH US"], closing: true });
+      worlds.join.ready = true;
+    } else Object.assign(worlds, { [name]: this.later!.make[name](this.renderer) });
+    for (const s of this.slots) if (s.section.dataset.world === name) s.world = worlds[name]!;
+    const { club, films } = worlds;
     // the pictures of what plays by itself do not keep it awake
-    if (world instanceof Club) world.news = () => !world.restless && this.touch();
-    if (world instanceof Films) world.open = (i) => dispatchEvent(new CustomEvent("film", { detail: i }));
+    if (club) club.news = () => !club.restless && this.touch();
+    if (films) films.open = (i) => dispatchEvent(new CustomEvent("film", { detail: i }));
   }
 
   /** what is written under each film */
   private marquee() {
-    this.worlds.films.frames.forEach((at, k) => {
+    this.worlds.films!.frames.forEach((at, k) => {
       const el = this.tickets[k];
       const film = ((at.right - at.left) / 2) * this.width;
       // on a phone the words may be wider than the film
@@ -346,7 +395,7 @@ export class Stage {
     const reach = narrow ? 26 : 90;
     const gap = narrow ? 40 : 58;
     const rise = narrow && this.height > SHORT ? 60 : 24;
-    const all = this.worlds.parts.labels.map((l, k) => ({
+    const all = this.worlds.parts!.labels.map((l, k) => ({
       ...this.notes[k],
       on: l.on > 0,
       side: l.x < 0 ? -1 : 1,
@@ -406,6 +455,10 @@ export class Stage {
     const target = scrollY;
     if (target !== this.target) {
       // also when nobody touched anything: the browser's back button, a flick that runs out
+      if (target > 0 && !this.moved) {
+        this.moved = true;
+        this.stock();
+      }
       this.target = target;
       this.scrolled = true;
       this.touch();
@@ -425,7 +478,7 @@ export class Stage {
 
   /** follow the machine: fewer pixels when the picture stutters, more again when it has run smoothly for a while */
   private adapt(ms: number) {
-    if (!this.settled || document.hidden || !document.hasFocus()) {
+    if (this.busy || document.hidden || !document.hasFocus()) {
       this.times.length = 0;
       return;
     }
@@ -481,6 +534,12 @@ export class Stage {
       if (slot.section.dataset.under ? this.under(slot) : s > slot.top) i = k;
     }
     const slot = this.slots[i];
+    if (i !== this.place) {
+      // on the way to somewhere else it is not fetched for
+      clearTimeout(this.nearing);
+      this.nearing = window.setTimeout(() => this.near(), this.place < 0 ? 0 : 150);
+      this.place = i;
+    }
     const k = i && !slot.section.dataset.under ? clamp((s - slot.top) / (pin * OPEN)) : 1;
     const open = this.still ? (k < 0.5 ? 0 : 1) : k;
     const below = i ? this.slots[i - 1] : null;
@@ -493,6 +552,8 @@ export class Stage {
     this.parked = halfway;
     if (!this.pace && !halfway && slot.world) {
       slot.world.hold?.();
+      if (this.seen !== arrived.count) develop.again();
+      this.seen = arrived.count;
       if (develop.done) return;
       const { studio } = slot.world;
       const once = () => {
@@ -507,6 +568,7 @@ export class Stage {
       return;
     }
     develop.wake(this.scrolled || open < 1);
+    this.seen = arrived.count;
     this.scrolled = false;
     this.size(this.ratio, LIVE);
     const dt = real * this.pace;
@@ -625,6 +687,7 @@ export class Stage {
 
   stop() {
     cancelAnimationFrame(this.raf);
+    clearTimeout(this.nearing);
     this.listeners.abort();
     drive.reset();
     this.worlds.films?.hush();
@@ -639,3 +702,15 @@ function roomy() {
   const { deviceMemory = 8, connection } = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; downlink?: number } };
   return deviceMemory >= 8 && !connection?.saveData && (connection?.downlink ?? 10) >= 5;
 }
+
+/** a moment when the page has nothing better to do */
+const idle = () => new Promise<void>((done) => ("requestIdleCallback" in window ? requestIdleCallback(() => done(), { timeout: 1500 }) : setTimeout(done, 60)));
+
+const once = (job: () => unknown) => {
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    job();
+  };
+};

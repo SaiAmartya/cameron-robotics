@@ -50,25 +50,12 @@ export const films: { id: string; title: string; note?: string }[] = [
 
 /** From our sponsorship package; levels go by total value. */
 export const levels = [
-  {
-    id: "bronze",
-    name: "Bronze",
-    value: "Up to $499",
-    gets: "A small logo on the robot and our hoodies, two Instagram posts, and a logo and link on this site.",
-  },
-  {
-    id: "silver",
-    name: "Silver",
-    value: "$500 to $999",
-    gets: "A medium logo on the robot and our hoodies, three Instagram posts and a larger logo on this site.",
-  },
-  {
-    id: "gold",
-    name: "Gold",
-    value: "$1,000 and up",
-    gets: "Large logos on the front, sides and back of the robot, on our hoodies and at the top of this site, and five Instagram posts.",
-  },
+  { id: "bronze", name: "Bronze", value: "Up to $499", gets: ["Small logo", "Logo", "2 posts"] },
+  { id: "silver", name: "Silver", value: "$500 to $999", gets: ["Medium logo", "Larger logo", "3 posts"] },
+  { id: "gold", name: "Gold", value: "$1,000+", gets: ["Large logo", "Top of page", "5 posts"] },
 ] as const;
+/** where each line of `gets` is */
+export const places = ["Robot and hoodies", "This site, with a link", "Instagram"] as const;
 
 export const packageFile = "/cameron-robotics-sponsorship.pdf";
 

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { picture } from "./look";
 import { underSky } from "./sky";
 import { packMesh, type Pack, type PackUniforms } from "./pack";
 
@@ -18,7 +19,7 @@ const textures = new Map<string, THREE.Texture>();
 function texture(file: string) {
   let t = textures.get(file);
   if (!t) {
-    t = new THREE.TextureLoader().load(`/3d/${file}.webp`);
+    t = picture(`/3d/${file}.webp`);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
     textures.set(file, t);

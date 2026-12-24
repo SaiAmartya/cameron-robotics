@@ -28,8 +28,10 @@ export class Title implements World {
   private clicked = false;
   private ray = new THREE.Raycaster();
   private portrait = false;
-  /** the lettering waits for the loader */
+  /** the lettering can be drawn; and so can the robot, which has been there for so many seconds */
   ready = false;
+  landed = false;
+  private there = 0;
 
   constructor(
     renderer: THREE.WebGLRenderer,
@@ -59,6 +61,7 @@ export class Title implements World {
     this.robot = new Robot(robot);
     this.robot.contact.material.uniforms.uColor.value.set("#020d57");
     this.balls = new Balls(pollen, 14);
+    this.robot.root.visible = false;
     this.studio.scene.add(this.robot.root, this.balls.group);
   }
 
@@ -98,7 +101,7 @@ export class Title implements World {
     const v = this.letters;
     const other = this.portrait ? this.wide : this.tall;
     other.mesh.visible = false;
-    v.mesh.visible = true;
+    v.mesh.visible = s.floor.visible = this.ready;
     // the name fills the width; the robot stands in front of it, always the same size on screen
     const back = -0.66;
     // on a phone held sideways it leaves room for the words below it
@@ -115,8 +118,7 @@ export class Title implements World {
     const header = (2 * BAR) / f.height;
     v.mesh.position.set(0, back, level + half * (1 - header) - v.height);
 
-    const show = this.ready || closing;
-    if (show) this.started += f.still ? 9 : dt;
+    if (this.ready) this.started += f.still ? 9 : dt;
     v.form = closing ? (f.still ? 1 : smooth(0.0, 0.75, f.enter)) : Math.min(1, this.started / 1.5);
     v.shine = mix(-v.width, v.width * 1.6, ((this.started - 1.2) % 6) / 1.5);
     v.update(Math.min(dt, 1 / 30));
@@ -135,8 +137,11 @@ export class Title implements World {
     );
 
     const robot = this.robot;
-    if (!robot || !this.balls) return;
-    const drop = f.still || closing ? 1 : smooth(0.55, 1.15, this.started);
+    if (!robot || !this.balls || !this.landed) return;
+    robot.root.visible = true;
+    // it drops in once most of the letters stand, or as soon as it is here
+    if (this.started > 0.55) this.there += dt;
+    const drop = f.still || closing ? 1 : smooth(0, 0.6, this.there);
     robot.lift = (1 - drop) * 1.4;
     robot.place(0, stand, (f.still ? 24 : 24 + Math.sin(f.time * 0.3) * 3) * (Math.PI / 180));
 

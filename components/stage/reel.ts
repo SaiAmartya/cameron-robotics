@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { again, asset } from "./asset";
 
 type Head = {
   codec: string;
@@ -19,10 +20,14 @@ const TICK = 10_000;
 const NEAR = 24;
 /** so many decoders may break in a row, and so often may the first picture not come */
 const LIVES = 4;
+/** what the line will have brought soon is waited for; anything further on is asked for by itself */
+const SOON = 1.5e6;
+/** milliseconds between two such requests */
+const PATIENCE = 400;
 
 /**
- * A film for the scroll bar: pictures rendered in advance, fetched as one file and decoded
- * when they are asked for, in any order. The latest one is in `texture`.
+ * A film for the scroll bar: pictures rendered in advance in one file, which is fetched from the
+ * wanted picture on and decoded in any order. The latest one is in `texture`.
  */
 export class Reel {
   texture = fresh();
@@ -38,7 +43,16 @@ export class Reel {
   private config: VideoDecoderConfig | null = null;
   private bytes = new Uint8Array(0);
   private starts: number[] = [];
-  private got = 0;
+  /** 1 for each picture that is here */
+  private have = new Uint8Array(0);
+  private url: `/club/${string}` = "/club/";
+  /** whether somebody is near enough for it to be fetched */
+  private near = true;
+  /** the request that is running, and the picture and the byte it has come to */
+  private pull: { stop: AbortController; picture: number; at: number } | null = null;
+  private pulled = 0;
+  /** the line only ever brings the film as a whole, from its beginning */
+  private whole = false;
   private decoder: VideoDecoder | null = null;
   private lives = LIVES;
   private played = false;
@@ -52,7 +66,7 @@ export class Reel {
 
   /** the first of these files that this machine can play; `news` is told when there is something to draw */
   constructor(
-    private files: string[],
+    private files: `/club/${string}`[],
     private news: () => void,
   ) {}
 
@@ -69,12 +83,16 @@ export class Reel {
   }
 
   /** true with its first picture, false when it cannot be played */
-  private async open(url: string, hardwareAcceleration: HardwareAcceleration) {
+  private async open(url: `/club/${string}`, hardwareAcceleration: HardwareAcceleration) {
     this.line = new AbortController();
     const { signal } = this.line;
-    const about: Head | null = await fetch(`${url}.json`, { signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null);
+    const ask = async (): Promise<Head | null> => {
+      if (signal.aborted) return null;
+      const answer = await fetch(asset(`${url}.json`), { signal });
+      if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
+      return answer.json();
+    };
+    const about = await again(ask, 100).catch(() => null);
     if (!about) return false;
     const { codec, width, height, sizes } = about;
     const config = { codec, codedWidth: width, codedHeight: height * 1.25, optimizeForLatency: true, hardwareAcceleration };
@@ -84,40 +102,85 @@ export class Reel {
     this.starts = sizes.map((n) => (at += n) - n);
     this.starts.push(at);
     this.bytes = new Uint8Array(at);
-    this.got = 0;
+    this.have = new Uint8Array(sizes.length);
+    this.url = `${url}.bin`;
     this.config = config;
     this.head = about;
     const good = new Promise<boolean>((done) => (this.judge = done));
-    void this.pull(`${url}.bin`, this.bytes, signal);
+    this.bring();
     this.news();
     if (await good) return true;
-    this.line.abort();
+    this.halt();
     this.head = this.config = null;
     return false;
   }
 
-  /** the pictures; when the line breaks, the rest of them a little later */
-  private async pull(url: string, bytes: Uint8Array, signal: AbortSignal) {
-    for (let miss = 0; miss < 6 && this.got < bytes.length; miss++) {
-      if (miss) await new Promise((done) => setTimeout(done, 1000 * 2 ** miss));
-      try {
-        const answer = await fetch(url, { signal, headers: this.got ? { Range: `bytes=${this.got}-` } : {} });
-        if (!answer.ok) continue;
-        let at = answer.status === 206 ? this.got : 0;
-        const body = answer.body!.getReader();
-        for (;;) {
-          const { done, value } = await body.read();
-          if (done) break;
-          bytes.set(value, at);
-          at += value.length;
-          if (at <= this.got) continue;
-          this.got = at;
-          this.pump();
-        }
-      } catch {
-        if (signal.aborted) return;
+  /** fetches as long as somebody is near */
+  keep(near: boolean) {
+    if (near === this.near) return;
+    this.near = near;
+    if (near) this.bring();
+    else this.halt();
+  }
+
+  private halt() {
+    this.pull?.stop.abort();
+    this.pull = null;
+  }
+
+  /** the first picture that is missing from the wanted one's group on, or -1 */
+  private ahead() {
+    const { group, loop } = this.head!;
+    const from = Math.min(this.goal, loop);
+    return this.have.indexOf(0, from - (from % group));
+  }
+
+  /** brings the film from where it is wanted, until all of it is here */
+  private bring(miss = 0) {
+    this.halt();
+    if (!this.near || this.gone || !this.head) return;
+    const { bytes, starts, have } = this;
+    const next = this.ahead();
+    const picture = next < 0 ? have.indexOf(0) : next;
+    if (picture < 0) return;
+    const stop = new AbortController();
+    const pull = (this.pull = { stop, picture, at: starts[picture] });
+    this.pulled = performance.now();
+    const run = async () => {
+      const answer = await fetch(asset(this.url), { signal: stop.signal, priority: "low", headers: pull.at ? { Range: `bytes=${pull.at}-` } : {} });
+      if (!answer.ok) throw new Error(`${this.url}: ${answer.status}`);
+      if (pull.at && answer.status !== 206) {
+        this.whole = true;
+        pull.at = pull.picture = 0;
       }
-    }
+      const body = answer.body!.getReader();
+      for (;;) {
+        const { done, value } = await body.read();
+        if (done || pull !== this.pull) break;
+        bytes.set(value, pull.at);
+        pull.at += value.length;
+        miss = 0;
+        while (pull.picture < have.length && starts[pull.picture + 1] <= pull.at) have[pull.picture++] = 1;
+        this.pump();
+        // a long stretch that is here already
+        const gap = have.indexOf(0, pull.picture);
+        if (gap < 0 || (!this.whole && starts[gap] - pull.at > SOON)) break;
+      }
+      if (pull === this.pull) this.bring();
+    };
+    run().catch(() => {
+      // the line broke: a little later the rest
+      if (stop.signal.aborted || miss > 5) return;
+      setTimeout(() => pull === this.pull && this.bring(miss + 1), 1000 * 2 ** miss);
+    });
+  }
+
+  /** somebody has jumped ahead of what the line is bringing, or back to what was left out */
+  private hurry() {
+    const { pull, starts } = this;
+    const next = this.ahead();
+    if (!pull || this.whole || next < 0 || performance.now() - this.pulled < PATIENCE) return;
+    if (next < pull.picture || starts[next] - pull.at > SOON) this.bring();
   }
 
   /** the picture to show next; `cut` keeps the one that shows now in `before` */
@@ -133,10 +196,17 @@ export class Reel {
   private pump() {
     const { head, goal } = this;
     if (!head || this.gone || this.failed) return;
-    // the picture that is wanted, or the last one before it that is here
+    // the picture that is wanted, or the last one before it that can be shown: all of its group up to it is here
     let to = goal;
-    while (to >= 0 && this.starts[to + 1] > this.got) to--;
-    this.here = to >= 0 && goal - to <= NEAR && (goal < head.loop || this.got === this.bytes.length);
+    while (to >= 0 && goal - to <= NEAR) {
+      const key = to - (to % head.group);
+      const missing = this.have.subarray(key, to + 1).indexOf(0);
+      if (missing < 0) break;
+      to = key + missing - 1;
+      if (missing) break;
+    }
+    this.here = to >= 0 && goal - to <= NEAR && (goal < head.loop || this.have.indexOf(0, head.loop) < 0);
+    this.hurry();
     if (!this.here || to === this.shown) return;
     // on its way
     if (to === this.fed && to !== this.out) return;
@@ -221,6 +291,7 @@ export class Reel {
   dispose() {
     this.gone = true;
     this.line.abort();
+    this.halt();
     clearTimeout(this.patience);
     if (this.decoder && this.decoder.state !== "closed") this.decoder.close();
     for (const t of [this.texture, this.before]) {

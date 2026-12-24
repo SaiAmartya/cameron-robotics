@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { picture } from "./look";
 import { underSky } from "./sky";
 
 /** hammered and brushed metal, as a height map */
@@ -21,8 +22,8 @@ function grain(kind: "hammered" | "brushed", size = 256) {
   return t;
 }
 
-function picture(file: string) {
-  const t = new THREE.TextureLoader().load(`/3d/${file}.webp`);
+function face(file: string) {
+  const t = picture(`/3d/${file}.webp`);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;
@@ -90,7 +91,7 @@ export function trophy(size = 0.21) {
   g.add(slots);
   add(
     new THREE.CircleGeometry(249, 96),
-    new THREE.MeshPhysicalMaterial({ map: picture("award-face"), roughness: 0.45, clearcoat: 1, clearcoatRoughness: 0.05 }),
+    new THREE.MeshPhysicalMaterial({ map: face("award-face"), roughness: 0.45, clearcoat: 1, clearcoatRoughness: 0.05 }),
     24,
   );
 
@@ -126,7 +127,7 @@ export function trophy(size = 0.21) {
   lathe([[100, 0], [118, 0], [120, 36], [112, 44], [104, 44], [100, 34]], gold).position.y = -510;
   add(
     new THREE.CircleGeometry(103, 64),
-    new THREE.MeshPhysicalMaterial({ map: picture("award-disc"), roughness: 0.45, clearcoat: 1, clearcoatRoughness: 0.05 }),
+    new THREE.MeshPhysicalMaterial({ map: face("award-disc"), roughness: 0.45, clearcoat: 1, clearcoatRoughness: 0.05 }),
     40,
   ).position.y = -510;
 
@@ -152,7 +153,7 @@ export function trophy(size = 0.21) {
   block.computeVertexNormals();
   add(block, steel);
   const lean = Math.atan2(bottom[1] - top[1], h);
-  const engraved = new THREE.MeshStandardMaterial({ map: picture("award-plate"), metalness: 0.55, roughness: 0.34 });
+  const engraved = new THREE.MeshStandardMaterial({ map: face("award-plate"), metalness: 0.55, roughness: 0.34 });
   const label = add(new THREE.BoxGeometry(540, 246, 6), [gold, gold, gold, gold, engraved, gold] as unknown as THREE.Material);
   label.position.set(0, y0 + h / 2, (bottom[1] + top[1]) / 2 + 2);
   label.rotation.x = -lean;

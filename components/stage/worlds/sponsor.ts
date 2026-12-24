@@ -11,7 +11,7 @@ type Sticker = { level: Level; mesh: THREE.Mesh<THREE.PlaneGeometry, Paint>; res
 const LOOK: Record<Level, { foil: string; ink: string; /** azimuth, elevation, how much fits, what to look at */ view: [number, number, number, [number, number, number]] }> = {
   gold: { foil: "#ffb31f", ink: "#241a08", view: [211, 13, 0.32, [0, 0.03, 0.19]] },
   silver: { foil: "#d3d7dc", ink: "#15181d", view: [226, 11, 0.315, [0, 0.03, 0.165]] },
-  bronze: { foil: "#c9763f", ink: "#241006", view: [246, 11, 0.275, [0.02, -0.03, 0.14]] },
+  bronze: { foil: "#c9763f", ink: "#241006", view: [246, 11, 0.31, [0.02, -0.03, 0.14]] },
 };
 const PIXELS = 9000; // a metre
 
@@ -91,7 +91,8 @@ export class Sponsor implements World {
         el: v[1] + f.py * 3 * lean,
         r: v[2] * (wide ? Math.max(1, 1.65 / f.aspect) : 0.93 * Math.max(1, 860 / f.height)),
         fov: 26,
-        shift: [wide ? 0.42 : 0, wide ? 0.02 : f.height < 700 ? 0.5 : 0.45],
+        // room for the field below it
+        shift: [wide ? 0.42 : 0, wide ? 0.17 : f.height < 700 ? 0.5 : 0.45],
       },
       f,
     );

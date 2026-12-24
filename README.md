@@ -21,10 +21,17 @@ One WebGL canvas (three.js) lies behind the whole page. Every `<section data-wor
 stretch of the scroll bar and has a scene of its own in `components/stage/worlds`; `components/stage/engine.ts` draws
 them and opens each one through a hexagon in the one before.
 
-- `public/3d` holds the models, made from the CAD of our second robot, our swerve module and FIRST's field.
-  `robot-lite` is the smaller robot that phones get.
+- `public/3d` holds the models, made from the CAD of our second robot, our swerve module and FIRST's field. A model comes
+  in steps, each finer than the one before (`robot-1` to `robot-3`); `pack.ts` fetches and draws the coarsest whose
+  difference would not show at the size on the screen. `models.json` says what is where in the files.
+- The page opens with the lettering, then the robot. After that only what is near on the scroll bar is fetched; the code
+  of all scenes but the first is in `worlds/later.ts`.
+- Files in `public/3d`, `public/club` and `public/films` are asked for with a number made from their contents
+  (`asset.ts`, `next.config.ts`), so browsers keep them until they change.
 - Two seconds after the last touch a scene comes to rest: `develop.ts` adds up 96 slightly different pictures of it, with
   softer light (`sky.ts`) and a robot of six times as many triangles (`fine.ts`, `robot-fine`), and then stops drawing.
+- Reflections are filtered once for all scenes, which mix their own light from it (`studioLight` in `look.ts`). This reaches into
+  three's `PMREMGenerator`: look at it again when three is updated.
 - `components/stage/sim` is the driving simulator: the match, its physics and the robot's numbers, with tests.
 - `components/stage/stickers.json` says where sponsors' logos go on the robot.
 - `public/club` holds the film of design, wire, build and code. It was rendered in Blender, every picture of it, and the

@@ -6,7 +6,7 @@ import { site, siteUrl } from "@/content/site";
 import "./globals.css";
 
 const jersey = localFont({ src: "./fonts/cameron-jersey.woff2", variable: "--font-jersey", display: "block" });
-const barlow = Barlow({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-barlow" });
+const barlow = Barlow({ subsets: ["latin"], weight: "500", variable: "--font-barlow" });
 const condensed = Barlow_Condensed({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-condensed" });
 
 export const metadata: Metadata = {

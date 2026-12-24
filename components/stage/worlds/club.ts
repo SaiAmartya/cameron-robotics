@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { clamp, SHORT, smooth, Studio, type Frame, type World } from "../look";
+import { clamp, picture, SHORT, smooth, Studio, type Frame, type World } from "../look";
 import { Reel } from "../reel";
 
 /** pictures a second where the film goes round by itself */
@@ -16,6 +16,7 @@ const PLAIN = ["#f0eadc", "#030203", "#e9e2d3", "#030203"].map((c) => new THREE.
 const PART = 0.8;
 const SIZE = { wide: [2560, 1440], tall: [864, 1872] } as const;
 type Format = keyof typeof SIZE;
+const NONE = new THREE.Texture();
 
 /**
  * Design, wire, build, code: a film rendered in advance that the scroll bar winds. It knows
@@ -26,10 +27,11 @@ export class Club implements World {
   /** nothing here gets better by drawing it again */
   readonly flat = true;
   private paint: THREE.ShaderMaterial;
-  private format!: Format;
+  private format?: Format;
   private reel: Reel | null = null;
+  /** one for each step, fetched when the film is not there in time */
   private stills: THREE.Texture[] = [];
-  private wanted = false;
+  private near = false;
   private looping = false;
   private clock = 0;
   private fade = 1;
@@ -99,17 +101,17 @@ export class Club implements World {
     quad.frustumCulled = false;
     this.studio.scene.clear();
     this.studio.scene.add(quad);
-    this.prepare(innerWidth > innerHeight ? "wide" : "tall", true);
   }
 
   get restless() {
     return this.looping;
   }
 
-  /** the rest of the page is here: now the film */
-  load(still: boolean) {
-    this.wanted = true;
-    this.prepare(this.format, still);
+  /** somebody comes near, or has gone: the film is only fetched for who is about to see it */
+  keep(near: boolean, still: boolean) {
+    this.near = near;
+    if (near) this.prepare(this.format ?? (innerWidth > innerHeight ? "wide" : "tall"), still);
+    this.reel?.keep(near);
   }
 
   private prepare(format: Format, still: boolean) {
@@ -118,23 +120,30 @@ export class Club implements World {
       this.format = format;
       this.looping = this.film = false;
       this.fade = 1;
-      const loader = new THREE.TextureLoader();
-      this.stills = STILLS[format].map((n) => loader.load(`/club/${format}-${n}.webp`, () => this.news()));
+      this.still(0);
     }
     // it would only be fetched for nothing where nothing may move, and is too much where data is short
     const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
-    if (!this.wanted || this.reel || still || connection?.saveData) return;
+    if (!this.near || this.reel || still || connection?.saveData) return;
     // the large one only where the canvas has the pixels for it
     const dense = Math.min(devicePixelRatio, matchMedia("(pointer: coarse)").matches ? 1.75 : 2);
     const width = format === "wide" && innerWidth * dense < 2100 ? 1920 : SIZE[format][0];
-    this.reel = new Reel(["hevc", "av1"].map((kind) => `/club/${format}-${width}-${kind}`), () => this.news());
+    this.reel = new Reel((["hevc", "av1"] as const).map((kind) => `/club/${format}-${width}-${kind}` as const), () => this.news());
     void this.reel.load();
+  }
+
+  private still(step: number) {
+    const format = this.format!;
+    // nobody looks at one that is only passed on the way to another part of the page
+    if (!this.stills[step] && !this.near) return NONE;
+    return (this.stills[step] ??= picture(`/club/${format}-${STILLS[format][step]}.webp`, () => this.news()));
   }
 
   dispose() {
     this.reel?.dispose();
     this.reel = null;
     this.stills.forEach((t) => t.dispose());
+    this.stills = [];
   }
 
   update(f: Frame) {
@@ -146,7 +155,7 @@ export class Club implements World {
     const { reel } = this;
     const head = reel?.failed || f.still ? null : reel?.head;
     const step = Math.min(3, Math.floor(p * 4));
-    let source: THREE.Texture = this.stills[step];
+    let source: THREE.Texture | null = null;
     let film = false;
     if (reel && head) {
       // the last fifth of the way belongs to the robot that runs by itself
@@ -167,11 +176,15 @@ export class Club implements World {
         this.fade = 0.01;
         this.from = { picture: last, part: 1 };
       } else if (here) this.fade = Math.min(1, this.fade + f.dt * 4);
-      // the still, as long as this part of the film is on its way here
-      film = here || !this.fade;
+      // the still, as long as this part of the film is on its way here; until that one is here, the last picture
+      film = here || !this.fade || (reel.shown >= 0 && !this.still(step).image);
       if (film) source = this.fade ? reel.texture : reel.before;
     } else this.looping = false;
     this.film = film;
+    if (!source) {
+      source = this.still(step);
+      if (step < 3) this.still(step + 1);
+    }
 
     u.now.value = source;
     u.before.value = this.from.picture;
